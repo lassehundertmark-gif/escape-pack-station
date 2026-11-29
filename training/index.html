@@ -59,7 +59,15 @@ h2{margin:0;font-size:22px;text-wrap:balance}
 .task .inner{padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .task .inner p{margin:0}
 .math{font-size:22px;white-space:pre;overflow-x:auto;background:var(--bg);border-radius:6px;padding:8px 12px;font-variant-numeric:tabular-nums}
-.sol{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sol{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.sol.col{flex-direction:column;align-items:flex-start}
+.sol .why,.sol .note{flex-basis:100%;margin:0;max-width:62ch}
+.sol .note{font-size:15px;color:var(--soft)}
+.chain{display:flex;flex-direction:column;gap:6px;min-width:0}
+.row{display:flex;gap:10px;align-items:center;min-width:0}
+.row .math{flex:1;min-width:0}
+.row.bad .math{outline:2px dashed var(--red);outline-offset:-2px}
+.ln{flex:none;width:22px;text-align:right;font-weight:700;color:var(--soft);font-variant-numeric:tabular-nums}
 .sol .tag{font-size:14px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--green)}
 .sol .math{border:2px solid var(--green);background:transparent}
 .fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-size:.8em;line-height:1.05;margin:0 2px}
@@ -345,11 +353,12 @@ const TERM = {
       const F = Array.from({ length: n }, (_, i) => mk(nz(-6, 6), i % 2 ? { [w]: R(1, 2) } : { [v]: R(1, 2) }));
       if (F.every(m => m.c > 0)) F[1].c = -F[1].c;
       if (F.some(m => Math.abs(m.c) === 1)) return null;
+      if (Object.values(F.reduce(mmul).e).some(x => x > 3)) return null;
       return withStep({ text: F.map((m, i) => fac(m, i === 0)).join(' · '), answer: out([F.reduce(mmul)]), hint: 'Vereinfache das Produkt. Achte auf die Vorzeichen.' }, 'Ordne erst die Zahlen, dann die Variablen:', ordered(F)); },
     () => { const vs = shuffle(NAMES).slice(0, 3);
-      const F = Array.from({ length: 3 }, () => { const e = {}; shuffle(vs).slice(0, R(1, 2)).forEach(x => e[x] = R(1, 3)); return mk(nz(-6, 6), e); });
+      const F = Array.from({ length: 3 }, () => { const e = {}; shuffle(vs).slice(0, R(1, 2)).forEach(x => e[x] = R(1, 2)); return mk(nz(-6, 6), e); });
       if (F.filter(m => m.c < 0).length < 1) F[2].c = -F[2].c;
-      if (Object.values(F.reduce(mmul).e).some(x => x > 9)) return null;
+      if (Object.values(F.reduce(mmul).e).some(x => x > 3)) return null;
       return withStep({ text: F.map((m, i) => fac(m, i === 0)).join(' · '), answer: out([F.reduce(mmul)]), hint: 'Vereinfache das Produkt. Ordne nach Zahlen und Variablen.' }, 'Ordne erst die Zahlen, dann die Variablen:', ordered(F)); },
   ],
   aufloesen: [
@@ -418,6 +427,124 @@ const EQ_PLAIN = [
   () => { const v = pick(VARS); const ps = shuffle([M2(nz(-9, 9), 1, v), M2(nz(-15, 15), 0, v), M2(nz(-9, 9), 1, v), M2(nz(-15, 15), 0, v)]);
     return finish(sum(ps), shuffle([M2(nz(-9, 9), 1, v), M2(nz(-9, 9), 1, v)]), v, 3); },
 ];
+// ===== Finde den Fehler =====
+const mv = (c, v, e) => mk(c, v ? { [v]: e || 1 } : {});
+const P1 = (P, v) => { const ms = [mk(P[2] || 0, { [v]: 2 }), mk(P[1] || 0, { [v]: 1 }), mk(P[0] || 0)].filter(m => m.c !== 0); return ms.length ? polyStr(ms) : '0'; };
+const TL = (...xs) => xs.map((t, i) => ({ t: (i ? '= ' : '') + t, op: '' }));
+const TF = {
+  zusammen: () => { const [v, w] = vars2();
+    if (R(0, 1)) { const a = R(3, 9), b = R(2, 9), c = R(2, 8), d = R(2, 9); if (a === c || b === d) return null;
+      const P = [mv(a, v), mv(-b, w), mv(-c, v), mv(d, w)];
+      return { lines: TL(polyStr(P), polyStr([P[0], P[2], P[1], P[3]]), polyStr([mv(a - c, v), mv(-b - d, w)])), err: 2,
+        why: `${polyStr([mv(-b, w), mv(d, w)])} wurde falsch zusammengefasst. Das Pluszeichen vor ${monoStr(mv(d, w), true)} wurde nicht beachtet.`,
+        fix: '= ' + polyStr([mv(a - c, v), mv(d - b, w)]), result: out(P) }; }
+    const p = R(2, 8), q = R(2, 8), r = R(2, 8); if (p === r) return null;
+    const P = [mv(p, v, 2), mv(q, v), mv(-r, v, 2)];
+    return { lines: TL(polyStr(P), polyStr([mv(p + q, v, 2), mv(-r, v, 2)]), polyStr([mv(p + q - r, v, 2)])), err: 1,
+      why: `${monoStr(mv(p, v, 2), true)} und ${monoStr(mv(q, v), true)} sind nicht gleichartig und dürfen nicht zusammengefasst werden.`,
+      fix: '= ' + polyStr([mv(p, v, 2), mv(-r, v, 2), mv(q, v)]), result: out(P) }; },
+  produkt: () => { const [v, w] = vars2();
+    if (R(0, 1)) { const a = R(2, 6), b = R(2, 6);
+      return { lines: TL(`${a}${v} · ${b}${v} · ${v}`, `${a} · ${b} · ${v} · ${v} · ${v}`, `${a * b} · 3${v}`, `${a * b * 3}${v}`), err: 2,
+        why: `${v} · ${v} · ${v} ist ein Produkt aus drei gleichen Faktoren. Das ergibt ${v}³, nicht 3${v}.`, fix: `= ${a * b}${v}³`, result: `${a * b}${v}³` }; }
+    const a = R(2, 6), b = R(2, 6), c = R(2, 6);
+    return { lines: TL(`${M}${a}${v} · ${b}${w} · (${M}${c}${v})`, `(${M}${a}) · ${b} · (${M}${c}) · ${v} · ${v} · ${w}`, `${M}${a * b * c}${v}²${w}`), err: 2,
+      why: 'Das Produkt enthält zwei negative Faktoren. Deshalb ist das Ergebnis positiv.', fix: `= ${a * b * c}${v}²${w}`, result: `${a * b * c}${v}²${w}` }; },
+  aufloesen: () => { const [v] = vars2();
+    if (R(0, 1)) { const k = R(2, 9), p = R(2, 7), q = R(1, 9);
+      return { lines: TL(`${k} · (${p}${v} ${M} ${q})`, `${k * p}${v} ${M} ${q}`), err: 1,
+        why: `Der Faktor ${k} muss mit jedem Glied der Klammer multipliziert werden, also auch mit ${M}${q}.`, fix: `= ${k * p}${v} ${M} ${k * q}`, result: `${k * p}${v} ${M} ${k * q}` }; }
+    const a = R(3, 9), b = R(2, 9), c = R(1, 9); if (a === b) return null;
+    const ok = polyStr([mv(a - b, v), mv(c)]);
+    return { lines: TL(`${a}${v} ${M} (${b}${v} ${M} ${c})`, `${a}${v} ${M} ${b}${v} ${M} ${c}`, polyStr([mv(a - b, v), mv(-c)])), err: 1,
+      why: `Ein Minus vor der Klammer kehrt jedes Vorzeichen in der Klammer um: ${M}(${b}${v} ${M} ${c}) = ${M}${b}${v} + ${c}.`, fix: `= ${a}${v} ${M} ${b}${v} + ${c}`, result: ok }; },
+  ausklammern: () => { const [v, w] = vars2(); const t = R(0, 2);
+    if (t === 0) { const g = R(2, 6), p = R(2, 7), q = R(2, 9); if (gcd(p, q) !== 1) return null;
+      return { lines: TL(`${g * p}${v} + ${g * q}`, `${g} · (${p}${v} + ${g * q})`), err: 1,
+        why: `Beim Ausklammern wird jedes Glied durch ${g} geteilt. ${g * q} : ${g} = ${q}.`, fix: `= ${g} · (${p}${v} + ${q})`, result: `${g} · (${p}${v} + ${q})` }; }
+    if (t === 1) { const g = R(2, 6), p = R(2, 7);
+      return { lines: TL(`${g * p}${v}${w} ${M} ${g}${v}`, `${g}${v} · ${p}${w}`), err: 1,
+        why: `Das Glied ${g}${v} wird komplett ausgeklammert. In der Klammer bleibt dafür 1 stehen, denn ${g}${v} = ${g}${v} · 1.`, fix: `= ${g}${v} · (${p}${w} ${M} 1)`, result: `${g}${v} · (${p}${w} ${M} 1)` }; }
+    const g = R(2, 5), p = R(2, 7), q = R(2, 7); if (gcd(p, q) !== 1) return null;
+    return { lines: TL(`${M}${g * p}${v} ${M} ${g * q}${w}`, `${M}${g} · (${p}${v} ${M} ${q}${w})`), err: 1,
+      why: `Wird ${M}${g} ausgeklammert, ändert sich das Vorzeichen jedes Glieds: ${M}${g * q}${w} : (${M}${g}) = +${q}${w}.`, fix: `= ${M}${g} · (${p}${v} + ${q}${w})`, result: `${M}${g} · (${p}${v} + ${q}${w})` }; },
+  zwei: () => { const [v] = vars2();
+    if (R(0, 1)) { const a = nz(-9, 9), b = nz(-9, 9); if (a + b === 0) return null; const A = [mv(1, v), mv(a)], B = [mv(1, v), mv(b)];
+      return { lines: TL(brk(A) + ' · ' + brk(B), polyStr([mv(1, v, 2), mv(a * b)])), err: 1,
+        why: `Es fehlen zwei der vier Produkte: ${v} · ${fac(mv(b), false)} und ${fac(mv(a), true)} · ${v}.`, fix: '= ' + out(pmulMV(A, B)), result: out(pmulMV(A, B)) }; }
+    const a = R(2, 9), b = R(2, 9); if (a === b) return null;
+    const A = [mv(1, v), mv(a)], B = [mv(1, v), mv(-b)];
+    return { lines: TL(brk(A) + ' · ' + brk(B), prods(A, B), `${v}² ${M} ${b}${v} + ${a}${v} + ${a * b}`, polyStr([mv(1, v, 2), mv(a - b, v), mv(a * b)])), err: 2,
+      why: `${a} · (${M}${b}) = ${M}${a * b}, nicht +${a * b}.`, fix: `= ${v}² ${M} ${b}${v} + ${a}${v} ${M} ${a * b}`, result: out(pmulMV(A, B)) }; },
+  binom: () => { const v = pick(NB); const t = R(0, 2);
+    if (t === 0) { const a = R(2, 9); const A = [mv(1, v), mv(a)];
+      return { lines: TL(brk(A) + '²', `${v}² + ${a * a}`), err: 1,
+        why: `Es fehlt das mittlere Glied 2 · ${v} · ${a}. Nach der 1. binomischen Formel gilt (a + b)² = a² + 2ab + b².`, fix: '= ' + out(pmulMV(A, A)), result: out(pmulMV(A, A)) }; }
+    if (t === 1) { const p = R(2, 5), q = R(1, 7); const A = [mv(p, v), mv(-q)];
+      return { lines: TL(brk(A) + '²', `${p}${v}² ${M} ${2 * p * q}${v} + ${q * q}`), err: 1,
+        why: `Auch die Zahl wird quadriert: (${p}${v})² = ${p * p}${v}², nicht ${p}${v}².`, fix: '= ' + out(pmulMV(A, A)), result: out(pmulMV(A, A)) }; }
+    const a = R(2, 9); const A = [mv(1, v), mv(-a)];
+    return { lines: TL(brk(A) + '²', `${v}² ${M} ${a}${v} + ${a * a}`), err: 1,
+      why: `Das mittlere Glied der binomischen Formel ist 2ab, hier also 2 · ${v} · ${a} = ${2 * a}${v}. Es fehlt der Faktor 2.`, fix: '= ' + out(pmulMV(A, A)), result: out(pmulMV(A, A)) }; },
+};
+// Gleichungen: Rechenweg aus Polynomen; err = 'move' | 'divide' | null
+function chain(start, L, Rr, v, err) {
+  const lines = start.map(t => ({ t, op: '' })); let errAt = -1, fix = null, opUsed = '';
+  const sumLine = P1(L, v) + ' = ' + P1(Rr, v);
+  if (sumLine !== lines[lines.length - 1].t) lines.push({ t: sumLine, op: '' });
+  L = L.slice(); Rr = Rr.slice();
+  if (L[2]) { lines[lines.length - 1].op = '| ' + M + ' ' + P1([0, 0, L[2]], v); L[2] = 0; Rr[2] = 0; lines.push({ t: P1(L, v) + ' = ' + P1(Rr, v), op: '' }); }
+  const a2 = Rr[1] || 0;
+  if (a2) { lines[lines.length - 1].op = '| ' + (a2 > 0 ? M + ' ' : '+ ') + coefStr(Math.abs(a2), v); L[1] = (L[1] || 0) - a2; Rr[1] = 0; lines.push({ t: P1(L, v) + ' = ' + P1(Rr, v), op: '' }); }
+  const b1 = L[0] || 0;
+  if (b1) { lines[lines.length - 1].op = '| ' + (b1 > 0 ? M + ' ' : '+ ') + Math.abs(b1);
+    const okR = (Rr[0] || 0) - b1; Rr[0] = (Rr[0] || 0) + (err === 'move' ? b1 : -b1); L[0] = 0;
+    if (err === 'move') { errAt = lines.length; fix = P1(L, v) + ' = ' + P1([okR], v); opUsed = lines[lines.length - 1].op; }
+    lines.push({ t: P1(L, v) + ' = ' + P1(Rr, v), op: '' }); }
+  const A = L[1], B = Rr[0] || 0;
+  if (A !== 1) lines[lines.length - 1].op = '| : ' + (A < 0 ? '(' + M + (-A) + ')' : A);
+  let f = { num: B, den: A }; if (f.den < 0) { f.num = -f.num; f.den = -f.den; } const g = gcd(f.num, f.den) || 1; f = { num: f.num / g, den: f.den / g };
+  if (err === 'divide') { fix = v + ' = ' + fracStr(f); f = { num: -f.num, den: f.den }; errAt = lines.length; }
+  if (A !== 1) lines.push({ t: v + ' = ' + fracStr(f), op: '' });
+  return { lines, errAt, last: f, fix, opUsed };
+}
+const isInt = (n, d) => d !== 0 && n % d === 0;
+const GF = {
+  plain: () => { const v = 'x'; const a = R(2, 9), c = R(-5, 9); if (a === c) return null; const s = nz(-9, 9), b = nz(-20, 20); const d = a * s + b - c * s;
+    const kind = R(0, 1) ? 'move' : 'divide'; if (kind === 'divide' && (a - c === 1)) return null; if (kind === 'move' && b === 0) return null;
+    const start = polyStr([mv(a, v), mv(b)]) + ' = ' + (c ? polyStr([mv(c, v), mv(d)]) : (d < 0 ? M + (-d) : '' + d));
+    const C = chain([start], [b, a], [d, c], v, kind);
+    return { eq: true, v, sol: { num: s, den: 1 }, lines: C.lines, err: C.errAt,
+      why: kind === 'move' ? `Die Umformung ${C.opUsed} wurde auf der rechten Seite falsch ausgeführt. Bei einer Äquivalenzumformung wird auf beiden Seiten dasselbe gerechnet.` : 'Beim Teilen wurde das Vorzeichen falsch bestimmt.',
+      fix: C.fix }; },
+  aufloesen: () => { const v = 'x'; const e = R(2, 20), k = R(2, 6), m = R(1, 9), c = R(-4, 6), d = nz(-15, 15);
+    const Lc = [e + k * m, -k], Lw = [e - k * m, -k], Rr = [d, c];
+    const sc = solveLin(Lc, Rr), sw = solveLin(Lw, Rr); if (!sc || !sw || sc.den !== 1 || sw.den !== 1) return null;
+    const rhs = c ? polyStr([mv(c, v), mv(d)]) : (d < 0 ? M + (-d) : '' + d);
+    const start = [`${e} ${M} ${k} · (${v} ${M} ${m}) = ${rhs}`, `${e} ${M} ${k}${v} ${M} ${k * m} = ${rhs}`];
+    const C = chain(start, Lw, Rr, v, null);
+    return { eq: true, v, sol: sc, lines: C.lines, err: 1, why: `Ein Minus vor dem Produkt kehrt das Vorzeichen in der Klammer um: ${M}${k} · (${M}${m}) = +${k * m}.`, fix: `${e} ${M} ${k}${v} + ${k * m} = ${rhs}` }; },
+  zwei: () => { const v = 'x'; const a = R(2, 9), b = nz(-9, 9), c = nz(-30, 30);
+    const Lc = [a * b, a + b, 1], Lw = [a * b, b - a, 1], Rr = [c, 0, 1];
+    const sc = solveLin(Lc, Rr), sw = solveLin(Lw, Rr); if (!sc || !sw || sc.den !== 1 || sw.den !== 1 || sc.num === sw.num) return null;
+    const start = [`(${v} + ${a}) · ${brk([mv(1, v), mv(b)])} = ${v}² ${c < 0 ? M + ' ' + (-c) : '+ ' + c}`,
+      polyStr([mv(1, v, 2), mv(b, v), mv(-a, v), mv(a * b)]) + ` = ${v}² ${c < 0 ? M + ' ' + (-c) : '+ ' + c}`];
+    const C = chain(start, Lw, Rr, v, null);
+    return { eq: true, v, sol: sc, lines: C.lines, err: 1, why: `${a} · ${v} = +${a}${v}. Beim Ausmultiplizieren wurde ein Vorzeichen falsch gesetzt.`,
+      fix: polyStr([mv(1, v, 2), mv(b, v), mv(a, v), mv(a * b)]) + ` = ${v}² ${c < 0 ? M + ' ' + (-c) : '+ ' + c}` }; },
+  binom: () => { const v = 'x'; const a = nz(-9, 9), c = nz(-40, 40);
+    const Lc = [a * a, 2 * a, 1], Lw = [a * a, a, 1], Rr = [c, 0, 1];
+    const sc = solveLin(Lc, Rr), sw = solveLin(Lw, Rr); if (!sc || !sw || sc.den !== 1 || sw.den !== 1 || sc.num === sw.num) return null;
+    const rhs = `${v}² ${c < 0 ? M + ' ' + (-c) : '+ ' + c}`;
+    const start = [`${brk([mv(1, v), mv(a)])}² = ${rhs}`, polyStr([mv(1, v, 2), mv(a, v), mv(a * a)]) + ' = ' + rhs];
+    const C = chain(start, Lw, Rr, v, null);
+    return { eq: true, v, sol: sc, lines: C.lines, err: 1, why: `Das mittlere Glied der binomischen Formel ist 2ab, hier also 2 · ${v} · ${Math.abs(a)} = ${2 * Math.abs(a)}${v}. Es fehlt der Faktor 2.`,
+      fix: polyStr([mv(1, v, 2), mv(2 * a, v), mv(a * a)]) + ' = ' + rhs }; },
+};
+function makeFehler(area, topic) {
+  for (let i = 0; i < 300; i++) { const t = area === 'terme' ? TF[topic]() : GF[topic](); if (t) { t.fehler = true; if (area === 'terme') t.eq = false; return t; } }
+  throw new Error('no fehler ' + area + topic);
+}
 const AREAS = {
   terme: { title: 'Terme umformen', topics: {
     zusammen: 'Gleichartige Terme zusammenfassen', produkt: 'Produkte vereinfachen', aufloesen: 'Klammern auflösen',
@@ -466,7 +593,7 @@ const fracHTML = f => f.den === 1 ? fracStr(f) : (f.num < 0 ? '−' : '') + `<sp
 const bars = n => `<span class="bars" aria-hidden="true">${[1, 2, 3].map(i => `<i class="${i <= n ? '' : 'off'}"></i>`).join('')}</span>`;
 const left = () => Math.max(0, WAIT - Math.floor((Date.now() - started) / 1000));
 const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-function newTasks() { tasks = [1, 2, 3].map(L => makeTask(area, topic, L)); shown = {}; helpN = {}; started = Date.now(); }
+function newTasks() { tasks = [1, 2, 3].map(L => makeTask(area, topic, L)); tasks.push(makeFehler(area, topic)); shown = {}; helpN = {}; started = Date.now(); }
 function home() {
   return `<h2>Was möchtest du üben?</h2><div class="areas">
     <button class="area" data-a="terme"><span class="lid">Regal A<span>6 Fächer</span></span><span class="in"><span class="big">Terme umformen</span>
@@ -493,18 +620,28 @@ function view() {
     <p class="crumb">${AREAS[area].title}</p><h2>${AREAS[area].topics[topic]}</h2><div class="how">`;
   h += eq
     ? `<p><strong>Löse jede Gleichung schrittweise mit Äquivalenzumformungen.</strong> Löse zuerst die Klammern auf und fasse zusammen. Schreibe jede Umformung hinter einen senkrechten Strich, zum Beispiel | − 3x oder | : 5.</p><p>Die Lösung kannst du nach ${WAIT} Sekunden aufdecken. Mache am besten vorher selbst die Probe.</p><p>Kommst du nicht weiter, öffne die Hilfe.</p>`
-    : `<p><strong>Forme jeden Term schrittweise um.</strong> Schreibe jeden Zwischenschritt in dein Heft.</p><p>Decke die Lösung erst auf, wenn du fertig bist. Stimmt sie nicht, suche deinen Fehler Zeile für Zeile.</p><p>Kommst du nicht weiter, öffne die Hilfe.</p>`;
+    : `<p><strong>Forme jeden Term schrittweise um.</strong> Schreibe jeden Zwischenschritt in dein Heft.</p><p>Kontrolliere dich mit der Einsetzprobe: Setze für jede Variable eine Zahl ein, zum Beispiel 2. Ausgangsterm und Ergebnis müssen denselben Wert haben.</p><p>Decke die Lösung erst auf, wenn du fertig bist. Die Reihenfolge der Summanden darf bei dir anders sein.</p><p>Kommst du nicht weiter, öffne die Hilfe.</p>`;
   h += '</div><div class="tasks">';
   tasks.forEach((t, i) => {
-    const L = i + 1;
-    h += `<article class="task"><div class="label"><span class="no">Aufgabe ${String.fromCharCode(97 + i)})</span>${bars(L)}<span class="lvl">${LV[L]}</span></div><div class="inner">`;
-    h += `<p>${eq ? 'Löse die Gleichung.' : t.hint}</p><div class="math">${esc(t.text)}</div>`;
-    const H = hintsFor(t), n = helpN[i] || 0;
+    const L = i + 1, F = !!t.fehler;
+    h += `<article class="task"><div class="label"><span class="no">Aufgabe ${String.fromCharCode(97 + i)})</span>${F ? '<span>Finde den Fehler</span>' : bars(L) + `<span class="lvl">${LV[L]}</span>`}</div><div class="inner">`;
+    if (F) {
+      h += `<p>In dieser Rechnung steckt genau ein Fehler. Finde die fehlerhafte Zeile, erkläre den Fehler und rechne richtig zu Ende.</p><div class="chain">`;
+      t.lines.forEach((l, k) => { h += `<div class="row${shown[i] && k === t.err ? ' bad' : ''}"><span class="ln">${k + 1}</span><div class="math">${esc(l.t + (l.op ? '   ' + l.op : ''))}</div></div>`; });
+      h += '</div>';
+    } else h += `<p>${eq ? 'Löse die Gleichung.' : t.hint}</p><div class="math">${esc(t.text)}</div>`;
+    const H = F ? [['Wo steckt der Fehler?', `<p>Der Fehler steckt in Zeile ${t.err + 1}.</p>`]] : hintsFor(t); const n = Math.min(helpN[i] || 0, H.length);
     for (let k = 0; k < n; k++) h += `<div class="help"><div class="htitle"><span class="hb">?</span>${H.length > 1 ? 'Hilfe ' + (k + 1) + ' · ' : 'Hilfe · '}${H[k][0]}</div>${H[k][1]}</div>`;
     h += '<div class="actions">';
     if (n < H.length) h += `<button class="btn hbtn" data-help="${i}">${n ? 'Weitere Hilfe' : 'Hilfe'}</button>`;
-    if (shown[i]) h += '</div>' + (eq ? `<div class="sol"><span class="tag">Lösung</span><div class="math">L = { ${fracHTML(t.sol)} }</div></div>`
-                          : `<div class="sol"><span class="tag">Lösung</span><div class="math">${esc(t.text)} = ${esc(t.answer)}</div></div>`);
+    if (shown[i]) {
+      h += `</div><div class="sol${F ? ' col' : ''}"><span class="tag">Lösung</span>`;
+      if (F) h += `<p class="why"><strong>Fehler in Zeile ${t.err + 1}:</strong> ${esc(t.why)}</p><p class="why">Richtig ist:</p><div class="math">${esc(t.fix)}</div>` +
+        (eq ? `<p class="why">Richtig zu Ende gerechnet:</p><div class="math">L = { ${fracHTML(t.sol)} }</div>` : `<p class="why">Richtig zu Ende gerechnet:</p><div class="math">${esc(t.lines[0].t)} = ${esc(t.result)}</div>`);
+      else h += eq ? `<div class="math">L = { ${fracHTML(t.sol)} }</div>` : `<div class="math">${esc(t.text)} = ${esc(t.answer)}</div>`;
+      if (!eq) h += '<p class="note">Die Reihenfolge der Summanden darf bei dir anders sein.</p>';
+      h += '</div>';
+    }
     else if (eq && left() > 0) h += `<button class="btn" data-show="${i}" disabled>Lösung in <span class="wait">${mmss(left())}</span></button></div>`;
     else h += `<button class="btn" data-show="${i}">Lösung aufdecken</button></div>`;
     h += '</div></article>';
