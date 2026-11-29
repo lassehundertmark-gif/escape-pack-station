@@ -31,7 +31,7 @@ h1{font-family:var(--display);font-weight:400;font-size:clamp(28px,6vw,42px);lin
 main .wrap{padding-block:24px 48px;display:flex;flex-direction:column;gap:24px}
 h2{margin:0;font-size:22px;text-wrap:balance}
 .lockers{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
-.locker{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:14px 16px 18px;display:flex;flex-direction:column;gap:10px;min-height:150px;position:relative}
+.locker{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:14px 16px 18px;display:flex;flex-direction:column;gap:10px;min-height:140px;position:relative}
 .locker:hover{border-color:var(--kraft2)}
 .locker:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .locker .fach{display:flex;justify-content:space-between;align-items:center;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);font-weight:700}
@@ -65,13 +65,26 @@ h2{margin:0;font-size:22px;text-wrap:balance}
 .fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-size:.8em;line-height:1.05;margin:0 2px}
 .fr span:first-child{border-bottom:2px solid currentColor;padding:0 3px}
 .foot{color:var(--soft);font-size:15px;border-top:2px solid var(--line);padding-top:14px}
+
+.areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.area{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border:2px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.area:hover{border-color:var(--kraft2)}
+.area:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.area .lid{background:var(--kraft);padding:10px 18px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;display:flex;justify-content:space-between}
+.area .in{padding:16px 18px 20px;display:flex;flex-direction:column;gap:8px}
+.area .big{font-family:var(--display);font-size:24px;line-height:1.15}
+.area .list{color:var(--soft);font-size:16px;margin:0;padding-left:18px}
+.wait{color:var(--soft);font-variant-numeric:tabular-nums}
+.btn[disabled]{cursor:not-allowed;opacity:.65;border-style:dashed}
+.crumb{font-size:15px;color:var(--soft);margin:0}
+@media (max-width:480px){.math{font-size:17px;padding:8px 10px}}
 </style>
 </head>
 <body>
 <header class="top"><div class="stripe"></div><div class="wrap">
   <div class="eyebrow">Mathematik 8 · Terme und Gleichungen</div>
   <h1>Packstation Termtraining</h1>
-  <p>Wähle ein Fach. Du bekommst drei neue Aufgaben, eine auf jedem Niveau. Rechne in deinem digitalen Heft.</p>
+  <p>Wähle zuerst einen Bereich und dann ein Fach. Du bekommst drei neue Aufgaben, eine auf jedem Niveau. Rechne in deinem digitalen Heft.</p>
 </div></header>
 <main><div class="wrap" id="app"></div></main>
 <script>
@@ -169,7 +182,7 @@ const GEN = {
       return finish(lhs, [kmul(k, lin(1, d, v))], v, 3); },
   ],
   zwei: [
-    () => { const v = pick(VARS); const a = nz(-9, 9), b = nz(-9, 9); if (a + b === 0) return null;
+    () => { const v = pick(VARS); const a = nz(-9, 9), b = nz(-9, 9); if (a + b === 0 || a === b) return null;
       return finish(prod(lin(1, a, v), lin(1, b, v)), [M2(1, 2, v)], v, 1); },
     () => { const v = pick(VARS); const t = R(0, 1);
       if (t === 0) { const a = nz(-9, 9), b = nz(-9, 9), c = nz(-9, 9), d = nz(-9, 9); if (a + b === c + d) return null;
@@ -197,7 +210,7 @@ const GEN = {
 
 // ===== Ausklammern =====
 const NAMES = ['a', 'b', 'c', 'm', 'n', 'p', 'q', 'r', 's', 'u', 'x', 'y', 'z'];
-const SUP = { 1: '', 2: '²', 3: '³', 4: '⁴', 5: '⁵' };
+const SUP = { 1: '', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
 // Monom: {c, e:{var:exp}}
 function monoStr(m, first) {
   const vars = Object.keys(m.e).filter(k => m.e[k] > 0).sort();
@@ -249,75 +262,210 @@ function factorTask(level) {
     return { text: polyStr(expanded), answer, eq: false, hint: F.c < 0 ? 'Klammere einen negativen Faktor aus.' : 'Klammere so viel wie möglich aus.' };
   }
 }
-const TOPICS = {
-  aufloesen: { title: 'Klammer auflösen', eq: true },
-  ausklammern: { title: 'Ausklammern', eq: false },
-  zwei: { title: 'Produkt aus zwei Klammern', eq: true },
-  binom: { title: 'Binomische Formeln', eq: true },
-};
-function makeTask(topic, level) {
-  for (let i = 0; i < 200; i++) {
-    const t = topic === 'ausklammern' ? factorTask(level) : GEN[topic][level - 1]();
-    if (t) return t;
-  }
-  throw new Error('no task ' + topic + level);
+// ===== Terme umformen: Polynome in mehreren Variablen =====
+const mk = (c, e) => ({ c, e: e || {} });
+const mkey = m => Object.keys(m.e).filter(k => m.e[k] > 0).sort().map(k => k + m.e[k]).join('');
+const mdeg = m => Object.values(m.e).reduce((a, b) => a + b, 0);
+function norm(ms) {
+  const map = new Map();
+  ms.forEach(m => { const k = mkey(m); const o = map.get(k); if (o) o.c += m.c; else map.set(k, { c: m.c, e: { ...m.e } }); });
+  const arr = [...map.values()].filter(m => m.c !== 0);
+  const vs = [...new Set(arr.flatMap(m => Object.keys(m.e).filter(k => m.e[k] > 0)))].sort();
+  return arr.sort((a, b) => { const d = mdeg(b) - mdeg(a); if (d) return d; for (const v of vs) { const x = (b.e[v] || 0) - (a.e[v] || 0); if (x) return x; } return 0; });
 }
+const pmulMV = (P, Q) => norm(P.flatMap(a => Q.map(b => mmul(a, b))));
+const pneg = P => P.map(m => ({ c: -m.c, e: m.e }));
+const out = P => { const n = norm(P); return n.length ? polyStr(n) : '0'; };
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = R(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const vars2 = () => shuffle(NAMES).slice(0, 2).sort();
+// Faktor in einem Produkt: negative Faktoren (außer dem ersten) in Klammern
+const fac = (m, first) => { const s = monoStr(m, true); return m.c < 0 && !first ? '(' + s + ')' : s; };
+const brk = ms => '(' + polyStr(ms) + ')';
+// Monom-Faktor vor einer Klammer: 4 · (…), −3a · (…), −(…)
+const pre = m => m.c === -1 && !mkey(m) ? M : m.c === 1 && !mkey(m) ? '' : monoStr(m, true) + ' · ';
+function split(c) { for (let t = 0; t < 50; t++) { const p = nz(-9, 9), q = c - p; if (q !== 0 && Math.abs(q) <= 12) return [p, q]; } return [c]; }
+
+const TERM = {
+  zusammen: [
+    () => { const v = pick(NAMES); const a = nz(-6, 9), b = nz(-9, 9);
+      const parts = [...split(a).map(c => mk(c, { [v]: 1 })), ...split(b).map(c => mk(c))];
+      return { text: polyStr(shuffle(parts)), answer: out(parts), hint: 'Fasse gleichartige Terme zusammen.' }; },
+    () => { const [v, w] = vars2(); const cl = [mk(nz(-8, 9), { [v]: 1 }), mk(nz(-8, 9), { [w]: 1 }), mk(nz(-9, 9))];
+      const parts = cl.flatMap(m => split(m.c).map(c => mk(c, m.e)));
+      return { text: polyStr(shuffle(parts)), answer: out(parts), hint: 'Fasse gleichartige Terme zusammen.' }; },
+    () => { const [v, w] = vars2(); const t = R(0, 1);
+      const cl = t ? [mk(nz(-6, 6), { [v]: 2 }), mk(nz(-6, 6), { [v]: 1, [w]: 1 }), mk(nz(-6, 6), { [v]: 1 }), mk(nz(-6, 6), { [w]: 1 })]
+                   : [mk(nz(-6, 6), { [v]: 2 }), mk(nz(-6, 6), { [v]: 1 }), mk(nz(-9, 9)), mk(nz(-6, 6), { [v]: 1, [w]: 2 })];
+      const parts = cl.flatMap(m => split(m.c).map(c => mk(c, m.e)));
+      const sh = shuffle(parts); if (mkey(sh[0]) === mkey(sh[1])) return null;
+      return { text: polyStr(sh), answer: out(parts), hint: 'Fasse gleichartige Terme zusammen. Achte auf die Exponenten.' }; },
+  ],
+  produkt: [
+    () => { const [v, w] = vars2();
+      if (R(0, 1)) { const fs = shuffle([...Array(R(2, 3)).fill(v), ...Array(R(1, 2)).fill(w)]);
+        const P = fs.map(x => mk(1, { [x]: 1 })); return { text: fs.join(' · '), answer: out([P.reduce(mmul)]), hint: 'Vereinfache das Produkt. Schreibe gleiche Faktoren als Potenz.' }; }
+      const a = R(2, 9), b = R(2, 9); const fs = shuffle(['' + a, v, '' + b, w]);
+      return { text: fs.join(' · '), answer: out([mk(a * b, { [v]: 1, [w]: 1 })]), hint: 'Vereinfache das Produkt. Multipliziere erst die Zahlen.' }; },
+    () => { const [v, w] = vars2(); const n = R(2, 3);
+      const F = Array.from({ length: n }, (_, i) => mk(nz(-6, 6), i % 2 ? { [w]: R(1, 2) } : { [v]: R(1, 2) }));
+      if (F.every(m => m.c > 0)) F[1].c = -F[1].c;
+      if (F.some(m => Math.abs(m.c) === 1)) return null;
+      return { text: F.map((m, i) => fac(m, i === 0)).join(' · '), answer: out([F.reduce(mmul)]), hint: 'Vereinfache das Produkt. Achte auf die Vorzeichen.' }; },
+    () => { const vs = shuffle(NAMES).slice(0, 3);
+      const F = Array.from({ length: 3 }, () => { const e = {}; shuffle(vs).slice(0, R(1, 2)).forEach(x => e[x] = R(1, 3)); return mk(nz(-6, 6), e); });
+      if (F.filter(m => m.c < 0).length < 1) F[2].c = -F[2].c;
+      if (Object.values(F.reduce(mmul).e).some(x => x > 9)) return null;
+      return { text: F.map((m, i) => fac(m, i === 0)).join(' · '), answer: out([F.reduce(mmul)]), hint: 'Vereinfache das Produkt. Ordne nach Zahlen und Variablen.' }; },
+  ],
+  aufloesen: [
+    () => { const v = pick(NAMES); const t = R(0, 2);
+      if (t === 2) { const [a, b] = vars2(); const In = [mk(R(1, 6), { [a]: 1 }), mk(nz(-6, 6), { [b]: 1 }), mk(nz(-9, 9))];
+        return { text: M + brk(In), answer: out(pneg(In)), hint: 'Löse die Klammer auf. Achte auf das Minus vor der Klammer.' }; }
+      const k = mk(t ? -R(2, 9) : R(2, 9)); const In = [mk(R(1, 9), { [v]: 1 }), mk(nz(-9, 9))];
+      return { text: pre(k) + brk(In), answer: out(pmulMV([k], In)), hint: 'Löse die Klammer auf.' }; },
+    () => { const [v, w] = vars2(); const t = R(0, 1);
+      if (t === 0) { const k = mk(nz(-6, 6) || 3, { [v]: 1 }); const In = [mk(R(1, 7), { [v]: 1 }), mk(nz(-7, 7), { [w]: 1 }), mk(nz(-9, 9))];
+        return { text: pre(k) + brk(In), answer: out(pmulMV([k], In)), hint: 'Multipliziere jedes Glied der Klammer mit dem Faktor.' }; }
+      const a = mk(R(2, 9), { [v]: 1 }), b = mk(nz(-9, 9)), k = R(2, 6), In = [mk(R(1, 4), { [v]: 1 }), mk(nz(-9, 9))];
+      return { text: polyStr([a, b]) + ' ' + M + ' ' + k + ' · ' + brk(In), answer: out([a, b, ...pmulMV([mk(-k)], In)]), hint: 'Löse die Klammer auf und fasse zusammen.' }; },
+    () => { const [v, w] = vars2(); const t = R(0, 1);
+      if (t === 0) { const k1 = mk(R(2, 6), { [v]: 1 }), k2 = mk(R(2, 6), { [w]: 1 });
+        const I1 = [mk(R(1, 5), { [v]: 1 }), mk(nz(-6, 6), { [w]: 1 })], I2 = [mk(R(1, 5), { [v]: 1 }), mk(nz(-6, 6), { [w]: 1 })];
+        return { text: pre(k1) + brk(I1) + ' ' + M + ' ' + pre(k2) + brk(I2), answer: out([...pmulMV([k1], I1), ...pneg(pmulMV([k2], I2))]), hint: 'Löse beide Klammern auf und fasse zusammen. Achte auf das Minus vor dem Produkt.' }; }
+      const a = R(2, 9), b = R(2, 9), p = R(2, 6), c = R(2, 6), q = R(1, 5);
+      const text = a + v + ' ' + M + ' [' + b + w + ' ' + M + ' (' + p + v + ' ' + M + ' ' + q + w + ')]';
+      return { text, answer: out([mk(a, { [v]: 1 }), mk(-b, { [w]: 1 }), mk(p, { [v]: 1 }), mk(-q, { [w]: 1 })]), hint: 'Löse die Klammern von innen nach außen auf.' }; },
+  ],
+  zwei: [
+    () => { const v = pick(NAMES); const A = [mk(1, { [v]: 1 }), mk(nz(-9, 9))], B = [mk(1, { [v]: 1 }), mk(nz(-9, 9))];
+      return { text: brk(A) + ' · ' + brk(B), answer: out(pmulMV(A, B)), hint: 'Multipliziere jedes Glied der ersten Klammer mit jedem Glied der zweiten.' }; },
+    () => { const [v, w] = vars2(); const t = R(0, 1);
+      const A = [mk(R(2, 6), { [v]: 1 }), t ? mk(nz(-7, 7), { [w]: 1 }) : mk(nz(-9, 9))], B = [mk(R(1, 5), { [v]: 1 }), t ? mk(nz(-7, 7), { [w]: 1 }) : mk(nz(-9, 9))];
+      if (R(0, 2) === 0) A[0].c = -A[0].c;
+      if (A[0].c === B[0].c && A[1].c === B[1].c) return null;
+      return { text: brk(A) + ' · ' + brk(B), answer: out(pmulMV(A, B)), hint: 'Multipliziere jedes Glied mit jedem und fasse zusammen.' }; },
+    () => { const [v, w] = vars2(); const t = R(0, 1);
+      if (t === 0) { const A = [mk(1, { [v]: 1 }), mk(nz(-5, 5), { [w]: 1 }), mk(nz(-9, 9))], B = [mk(R(1, 3), { [v]: 1 }), mk(nz(-5, 5), { [w]: 1 }), mk(nz(-9, 9))];
+        return { text: brk(A) + ' · ' + brk(B), answer: out(pmulMV(A, B)), hint: 'Jedes der drei Glieder wird mit jedem Glied multipliziert. Das ergibt neun Produkte.' }; }
+      const L = () => [mk(R(1, 4), { [v]: 1 }), mk(nz(-9, 9))]; const A = L(), B = L(), C = L(), D = L();
+      return { text: brk(A) + ' · ' + brk(B) + ' ' + M + ' ' + brk(C) + ' · ' + brk(D), answer: out([...pmulMV(A, B), ...pneg(pmulMV(C, D))]), hint: 'Multipliziere beide Produkte aus. Setze das zweite Ergebnis in Klammern, bevor du subtrahierst.' }; },
+  ],
+  binom: [
+    () => { const v = pick(NAMES); const a = R(1, 12); const t = R(0, 2);
+      const A = [mk(1, { [v]: 1 }), mk(t === 1 ? -a : a)];
+      if (t === 2) return { text: brk(A) + ' · ' + brk([mk(1, { [v]: 1 }), mk(-a)]), answer: out(pmulMV(A, [mk(1, { [v]: 1 }), mk(-a)])), hint: 'Verwende die 3. binomische Formel.' };
+      return { text: brk(A) + '²', answer: out(pmulMV(A, A)), hint: 'Verwende die ' + (t ? '2.' : '1.') + ' binomische Formel.' }; },
+    () => { const [v, w] = vars2(); const p = R(2, 6), q = R(1, 7); if (gcd(p, q) !== 1) return null; const t = R(0, 2);
+      const A = [mk(p, { [v]: 1 }), mk(t === 1 ? -q : q, { [w]: 1 })];
+      if (t === 2) { const B = [mk(p, { [v]: 1 }), mk(-q, { [w]: 1 })]; return { text: brk(A) + ' · ' + brk(B), answer: out(pmulMV(A, B)), hint: 'Erkenne die passende binomische Formel.' }; }
+      return { text: brk(A) + '²', answer: out(pmulMV(A, A)), hint: 'Erkenne die passende binomische Formel. Quadriere auch die Zahl.' }; },
+    () => { const [v, w] = vars2(); const p = R(2, 6), q = R(1, 7); if (gcd(p, q) !== 1) return null; const t = R(0, 2);
+      if (t === 2) { const A = [mk(p, { [v]: 1 }), mk(q, { [w]: 1 })], B = [mk(p, { [v]: 1 }), mk(-q, { [w]: 1 })];
+        return { text: brk(A) + '² ' + M + ' ' + brk(B) + '²', answer: out([...pmulMV(A, A), ...pneg(pmulMV(B, B))]), hint: 'Löse beide Quadrate auf. Setze das zweite Ergebnis in Klammern.' }; }
+      // rückwärts
+      if (v > w) return null; const k = R(0, 2); const A = [mk(p, { [v]: 1 }), mk(k === 1 ? -q : q, { [w]: 1 })];
+      const B = k === 2 ? [mk(p, { [v]: 1 }), mk(-q, { [w]: 1 })] : A;
+      return { text: out(pmulMV(A, B)), answer: k === 2 ? brk(A) + ' · ' + brk(B) : brk(A) + '²', hint: 'Schreibe den Term mithilfe einer binomischen Formel als Produkt.', back: true }; },
+  ],
+};
+// Gleichungen ohne Klammern
+const EQ_PLAIN = [
+  () => { const v = pick(VARS); const a = R(2, 9); let c; do c = R(-5, 8); while (c === a);
+    return finish(sum([M2(a, 1, v), M2(nz(-20, 20), 0, v)]), c ? [M2(c, 1, v)] : [], v, 1); },
+  () => { const v = pick(VARS); const ps = shuffle([M2(nz(-8, 9), 1, v), M2(nz(-12, 12), 0, v), M2(nz(-8, 9), 1, v)]); const qs = shuffle([M2(nz(-8, 9), 1, v), M2(nz(-8, 9), 1, v)]);
+    return finish(sum(ps), qs, v, 2); },
+  () => { const v = pick(VARS); const ps = shuffle([M2(nz(-9, 9), 1, v), M2(nz(-15, 15), 0, v), M2(nz(-9, 9), 1, v), M2(nz(-15, 15), 0, v)]);
+    return finish(sum(ps), shuffle([M2(nz(-9, 9), 1, v), M2(nz(-9, 9), 1, v)]), v, 3); },
+];
+const AREAS = {
+  terme: { title: 'Terme umformen', topics: {
+    zusammen: 'Gleichartige Terme zusammenfassen', produkt: 'Produkte vereinfachen', aufloesen: 'Klammern auflösen',
+    ausklammern: 'Ausklammern', zwei: 'Produkt aus zwei Klammern', binom: 'Binomische Formeln' } },
+  gleichungen: { title: 'Gleichungen lösen', topics: {
+    plain: 'Gleichungen ohne Klammern', aufloesen: 'Gleichungen mit Klammern', zwei: 'Produkt aus zwei Klammern', binom: 'Binomische Formeln' } },
+};
+function makeTask(area, topic, level) {
+  for (let i = 0; i < 300; i++) {
+    let t;
+    if (area === 'terme') t = topic === 'ausklammern' ? factorTask(level) : TERM[topic][level - 1]();
+    else t = topic === 'plain' ? EQ_PLAIN[level - 1]() : GEN[topic][level - 1]();
+    if (t && (!t.text || t.text.length <= 60)) return t;
+  }
+  throw new Error('no task ' + area + topic + level);
+}
+
 // ===== Oberfläche =====
-const INFO = {
-  aufloesen: { fach: 'Fach 1', ex: '3 − 2 · (x − 5) = x + 1' },
-  ausklammern: { fach: 'Fach 2', ex: '12a + 18b = 6 · (…)' },
-  zwei: { fach: 'Fach 3', ex: '(x + 2) · (x − 3) = x² + 4' },
-  binom: { fach: 'Fach 4', ex: '(x + 3)² = x² + 15' },
+const WAIT = 60; // Sekunden bis zur Kontrolle bei Gleichungen
+const EX = {
+  terme: { zusammen: '3x + 5 − x + 2', produkt: 'a · a · b · a', aufloesen: '−3a · (2a − 5b)', ausklammern: '12a + 18b', zwei: '(x + 2) · (x − 3)', binom: '(2a − 3b)²' },
+  gleichungen: { plain: '5x − 7 = 2x + 8', aufloesen: '3 − 2 · (x − 5) = x + 1', zwei: '(x + 2) · (x − 3) = x² + 4', binom: '(x + 3)² = x² + 15' },
 };
 const OPEN_BINOM = location.hash === '#binom';
 const LV = ['', 'Basis', 'Standard', 'Experte'];
-let topic = null, tasks = [], shown = {};
+let area = null, topic = null, tasks = [], shown = {}, started = 0;
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const fracHTML = f => f.den === 1 ? fracStr(f) : (f.num < 0 ? '−' : '') + `<span class="fr" aria-label="${Math.abs(f.num)} durch ${f.den}"><span>${Math.abs(f.num)}</span><span>${f.den}</span></span>`;
 const bars = n => `<span class="bars" aria-hidden="true">${[1, 2, 3].map(i => `<i class="${i <= n ? '' : 'off'}"></i>`).join('')}</span>`;
-function newTasks() { tasks = [1, 2, 3].map(L => makeTask(topic, L)); shown = {}; }
+const left = () => Math.max(0, WAIT - Math.floor((Date.now() - started) / 1000));
+const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+function newTasks() { tasks = [1, 2, 3].map(L => makeTask(area, topic, L)); shown = {}; started = Date.now(); }
 function home() {
-  let h = '<h2>Welches Fach öffnest du?</h2><div class="lockers">';
-  for (const k of Object.keys(TOPICS)) {
+  return `<h2>Was möchtest du üben?</h2><div class="areas">
+    <button class="area" data-a="terme"><span class="lid">Regal A<span>6 Fächer</span></span><span class="in"><span class="big">Terme umformen</span>
+      <ul class="list"><li>zusammenfassen und multiplizieren</li><li>Klammern auflösen und ausklammern</li><li>binomische Formeln</li></ul></span></button>
+    <button class="area" data-a="gleichungen"><span class="lid">Regal B<span>4 Fächer</span></span><span class="in"><span class="big">Gleichungen lösen</span>
+      <ul class="list"><li>mit Äquivalenzumformungen</li><li>mit Klammern und Produkten</li><li>binomische Formeln</li></ul></span></button>
+  </div><p class="foot">Die Balken zeigen das Niveau wie im Buch: ein Balken Basis, zwei Balken Standard, drei Balken Experte.</p>`;
+}
+function shelf() {
+  const A = AREAS[area];
+  let h = `<div class="bar"><button class="btn" id="home">← Zur Bereichswahl</button></div><h2>${A.title}: Welches Fach öffnest du?</h2><div class="lockers">`;
+  Object.keys(A.topics).forEach((k, i) => {
     const closed = k === 'binom' && !OPEN_BINOM;
     h += `<button class="locker${closed ? ' closed' : ''}" data-t="${k}" ${closed ? 'aria-disabled="true"' : ''}>
-      <span class="fach">${INFO[k].fach}<span class="led" aria-hidden="true"></span></span>
-      <span class="name">${TOPICS[k].title}</span>
-      <span class="ex">${closed ? '🔒︎ kommt bald' : esc(INFO[k].ex)}</span></button>`;
-  }
-  return h + '</div><p class="foot">Die Balken zeigen das Niveau wie im Buch: ein Balken Basis, zwei Balken Standard, drei Balken Experte.</p>';
+      <span class="fach">Fach ${area === 'terme' ? 'A' : 'B'}${i + 1}<span class="led" aria-hidden="true"></span></span>
+      <span class="name">${A.topics[k]}</span>
+      <span class="ex">${closed ? '🔒︎ kommt bald' : esc(EX[area][k])}</span></button>`;
+  });
+  return h + '</div>';
 }
 function view() {
-  const T = TOPICS[topic];
-  let h = `<div class="bar"><button class="btn" id="back">← Zur Fachauswahl</button><button class="btn main" id="new">Neue Aufgaben</button></div>
-    <h2>${INFO[topic].fach} · ${T.title}</h2><div class="how">`;
-  h += T.eq
-    ? `<p><strong>Löse jede Gleichung schrittweise mit Äquivalenzumformungen.</strong> Löse zuerst die Klammern auf und fasse zusammen. Schreibe jede Umformung hinter einen senkrechten Strich, zum Beispiel | − 3x oder | : 5.</p><p>Die richtige Lösung steht schon unter der Aufgabe. Vergleiche am Ende. Stimmt sie nicht, suche deinen Fehler Zeile für Zeile.</p>`
-    : `<p><strong>Klammere so viel wie möglich aus.</strong> Suche den größten gemeinsamen Faktor aus Zahl und Variablen.</p><p>Kontrolliere selbst: Multipliziere dein Ergebnis wieder aus. Danach kannst du die Lösung aufdecken.</p>`;
+  const eq = area === 'gleichungen';
+  let h = `<div class="bar"><button class="btn" id="shelf">← Zur Fachauswahl</button><button class="btn main" id="new">Neue Aufgaben</button></div>
+    <p class="crumb">${AREAS[area].title}</p><h2>${AREAS[area].topics[topic]}</h2><div class="how">`;
+  h += eq
+    ? `<p><strong>Löse jede Gleichung schrittweise mit Äquivalenzumformungen.</strong> Löse zuerst die Klammern auf und fasse zusammen. Schreibe jede Umformung hinter einen senkrechten Strich, zum Beispiel | − 3x oder | : 5.</p><p>Die Lösung kannst du nach ${WAIT} Sekunden aufdecken. Mache am besten vorher selbst die Probe.</p>`
+    : `<p><strong>Forme jeden Term schrittweise um.</strong> Schreibe jeden Zwischenschritt in dein Heft.</p><p>Decke die Lösung erst auf, wenn du fertig bist. Stimmt sie nicht, suche deinen Fehler Zeile für Zeile.</p>`;
   h += '</div><div class="tasks">';
   tasks.forEach((t, i) => {
     const L = i + 1;
     h += `<article class="task"><div class="label"><span class="no">Aufgabe ${String.fromCharCode(97 + i)})</span>${bars(L)}<span class="lvl">${LV[L]}</span></div><div class="inner">`;
-    if (t.eq) {
-      h += `<p>Löse die Gleichung.</p><div class="math">${esc(t.text)}</div>
-        <div class="sol"><span class="tag">Kontrolle</span><div class="math">L = { ${fracHTML(t.sol)} }</div></div>`;
-    } else {
-      h += `<p>${t.hint}</p><div class="math">${esc(t.text)}</div>`;
-      h += shown[i] ? `<div class="sol"><span class="tag">Lösung</span><div class="math">${esc(t.text)} = ${esc(t.answer)}</div></div>`
-                    : `<div><button class="btn" data-show="${i}">Lösung aufdecken</button></div>`;
-    }
+    h += `<p>${eq ? 'Löse die Gleichung.' : t.hint}</p><div class="math">${esc(t.text)}</div>`;
+    if (shown[i]) h += eq ? `<div class="sol"><span class="tag">Lösung</span><div class="math">L = { ${fracHTML(t.sol)} }</div></div>`
+                          : `<div class="sol"><span class="tag">Lösung</span><div class="math">${esc(t.text)} = ${esc(t.answer)}</div></div>`;
+    else if (eq && left() > 0) h += `<div><button class="btn" data-show="${i}" disabled>Lösung in <span class="wait">${mmss(left())}</span></button></div>`;
+    else h += `<div><button class="btn" data-show="${i}">Lösung aufdecken</button></div>`;
     h += '</div></article>';
   });
   return h + '</div>';
 }
 function render(focusId) {
-  document.getElementById('app').innerHTML = topic ? view() : home();
+  document.getElementById('app').innerHTML = !area ? home() : !topic ? shelf() : view();
   if (focusId) document.getElementById(focusId)?.focus();
 }
+setInterval(() => {
+  if (area !== 'gleichungen' || !topic) return;
+  const s = left(); const ws = document.querySelectorAll('.wait');
+  if (!ws.length) return;
+  if (s > 0) ws.forEach(w => w.textContent = mmss(s));
+  else document.querySelectorAll('button[data-show][disabled]').forEach(b => { b.disabled = false; b.textContent = 'Lösung aufdecken'; });
+}, 1000);
 document.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.a) { area = b.dataset.a; topic = null; render(); scrollTo(0, 0); return; }
   if (b.dataset.t) { if (b.getAttribute('aria-disabled')) return; topic = b.dataset.t; newTasks(); render('new'); scrollTo(0, 0); return; }
-  if (b.id === 'back') { topic = null; render(); scrollTo(0, 0); return; }
+  if (b.id === 'home') { area = null; render(); scrollTo(0, 0); return; }
+  if (b.id === 'shelf') { topic = null; render(); scrollTo(0, 0); return; }
   if (b.id === 'new') { newTasks(); render('new'); return; }
   if (b.dataset.show) { shown[b.dataset.show] = true; render(); }
 });
