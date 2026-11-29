@@ -78,6 +78,14 @@ h2{margin:0;font-size:22px;text-wrap:balance}
 .btn[disabled]{cursor:not-allowed;opacity:.65;border-style:dashed}
 .crumb{font-size:15px;color:var(--soft);margin:0}
 @media (max-width:480px){.math{font-size:17px;padding:8px 10px}}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.hbtn{border-color:var(--blue);color:var(--blue)}
+.help{background:var(--bg);border-left:5px solid var(--blue);border-radius:6px;padding:10px 14px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.help p{margin:0;max-width:62ch}
+.help .math{background:var(--card);font-size:20px}
+.htitle{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;color:var(--blue)}
+.hb{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--hazard);color:#2b2016;font-size:15px}
+@media (max-width:480px){.help .math{font-size:16px}}
 </style>
 </head>
 <body>
@@ -155,7 +163,7 @@ function finish(lhs, rhsParts, v, level, extraConst) {
     if (level < 3 && sol.den !== 1) continue;
     if (level === 3 && (sol.den === 1 || sol.den > 6 || Math.abs(sol.num / sol.den) > 12)) continue;
     if (Math.abs(c) > 99) continue;
-    return { text: lhs.s + ' = ' + rhs.s, sol, v, eq: true };
+    return { text: lhs.s + ' = ' + rhs.s, sol, v, eq: true, LP: lhs.P, RP: rhs.P };
   }
   return null;
 }
@@ -241,7 +249,7 @@ function factorTask(level) {
         const k = R(2, 9), m = nz(-9, 9), b = nz(-9, 9); const Kl = '(' + w + (b < 0 ? ' ' + M + ' ' + (-b) : ' + ' + b) + ')';
         const term = v + ' · ' + Kl + (m < 0 ? ' ' + M + ' ' : ' + ') + Math.abs(m) + ' · ' + Kl;
         const ans = '(' + v + (m < 0 ? ' ' + M + ' ' : ' + ') + Math.abs(m) + ') · ' + Kl;
-        return { text: term, answer: ans, eq: false, hint: 'Klammere die gemeinsame Klammer aus.' };
+        return { text: term, answer: ans, eq: false, hint: 'Klammere die gemeinsame Klammer aus.', lead: 'Beide Summanden enthalten denselben Faktor ' + Kl + '. Diesen Faktor klammerst du aus wie eine Zahl.', expr: '' };
       }
       const [v, w] = [...NAMES].sort(() => Math.random() - .5);
       F = { c: R(2, 9) * (t === 1 ? -1 : 1), e: { [v]: R(1, 2), [w]: R(1, 2) } };
@@ -259,7 +267,7 @@ function factorTask(level) {
     const expanded = inner.map(m => mmul(F, m));
     const Fs = monoStr(F, true);
     const answer = (Fs === '' ? '' : Fs === M ? M : Fs + ' · ') + '(' + polyStr(inner) + ')';
-    return { text: polyStr(expanded), answer, eq: false, hint: F.c < 0 ? 'Klammere einen negativen Faktor aus.' : 'Klammere so viel wie möglich aus.' };
+    return { text: polyStr(expanded), answer, eq: false, hint: F.c < 0 ? 'Klammere einen negativen Faktor aus.' : 'Klammere so viel wie möglich aus.', lead: 'Der größte gemeinsame Faktor ist ' + Fs + '. Schreibe jedes Glied als Produkt mit diesem Faktor:', expr: expanded.map((m, i) => fac(F, i === 0) + ' · ' + fac(inner[i], false)).join(' + ') };
   }
 }
 // ===== Terme umformen: Polynome in mehreren Variablen =====
@@ -277,6 +285,8 @@ const pmulMV = (P, Q) => norm(P.flatMap(a => Q.map(b => mmul(a, b))));
 const pneg = P => P.map(m => ({ c: -m.c, e: m.e }));
 const out = P => { const n = norm(P); return n.length ? polyStr(n) : '0'; };
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = R(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const NB = NAMES.filter(x => x !== 'a' && x !== 'b');
+const vars2b = () => shuffle(NB).slice(0, 2).sort();
 const vars2 = () => shuffle(NAMES).slice(0, 2).sort();
 // Faktor in einem Produkt: negative Faktoren (außer dem ersten) in Klammern
 const fac = (m, first) => { const s = monoStr(m, true); return m.c < 0 && !first ? '(' + s + ')' : s; };
@@ -285,87 +295,118 @@ const brk = ms => '(' + polyStr(ms) + ')';
 const pre = m => m.c === -1 && !mkey(m) ? M : m.c === 1 && !mkey(m) ? '' : monoStr(m, true) + ' · ';
 function split(c) { for (let t = 0; t < 50; t++) { const p = nz(-9, 9), q = c - p; if (q !== 0 && Math.abs(q) <= 12) return [p, q]; } return [c]; }
 
+
+// ===== Hilfen: aufgabenspezifischer erster Schritt =====
+const withStep = (o, lead, expr) => { if (o) { o.lead = lead; o.expr = expr || ''; } return o; };
+function grouped(parts) { const order = norm(parts).map(mkey); const idx = m => { const i = order.indexOf(mkey(m)); return i < 0 ? 99 : i; };
+  return polyStr(parts.map((m, i) => [m, i]).sort((a, b) => idx(a[0]) - idx(b[0]) || a[1] - b[1]).map(x => x[0])); }
+const numStr = c => c < 0 ? '(' + M + (-c) + ')' : '' + c;
+function ordered(F) { // Zahlen zuerst, dann Variablen alphabetisch
+  const nums = F.map(m => m.c).filter(c => c !== 1).map((c, i) => i === 0 && c < 0 ? M + (-c) : numStr(c));
+  const vs = [];
+  [...new Set(F.flatMap(m => Object.keys(m.e).filter(k => m.e[k] > 0)))].sort().forEach(v => F.forEach(m => { if (m.e[v] > 0) vs.push(v + SUP[m.e[v]]); }));
+  return [...nums, ...vs].join(' · ');
+}
+const dist = (k, In) => In.map((m, i) => fac(k, i === 0) + ' · ' + fac(m, false)).join(' + ');
+const prods = (A, B) => A.flatMap(a => B.map(b => [a, b])).map(([a, b], i) => fac(a, i === 0) + ' · ' + fac(b, false)).join(' + ');
+const sq = m => { const s = monoStr({ c: Math.abs(m.c), e: m.e }, true); return /^[a-z]$/.test(s) || /^\d+$/.test(s) ? s : '(' + s + ')'; };
+const absS = m => monoStr({ c: Math.abs(m.c), e: m.e }, true);
+function binStep(A, B, kind) { // kind: 1,2,3
+  const a = A[0], b = A[1];
+  const ab = 'a = ' + absS(a) + ' und b = ' + absS(b);
+  if (kind === 3) return ['Das ist die 3. binomische Formel mit ' + ab + ': (a + b) · (a − b) = a² − b²', sq(a) + '² ' + M + ' ' + sq(b) + '²'];
+  const sg = kind === 1 ? ' + ' : ' ' + M + ' ';
+  return ['Das ist die ' + kind + '. binomische Formel mit ' + ab + '.', sq(a) + '²' + sg + '2 · ' + absS(a) + ' · ' + absS(b) + ' + ' + sq(b) + '²'];
+}
+const kindOf = (A, B) => B !== A && B[1].c === -A[1].c ? 3 : A[1].c > 0 ? 1 : 2;
+
 const TERM = {
   zusammen: [
     () => { const v = pick(NAMES); const a = nz(-6, 9), b = nz(-9, 9);
       const parts = [...split(a).map(c => mk(c, { [v]: 1 })), ...split(b).map(c => mk(c))];
-      return { text: polyStr(shuffle(parts)), answer: out(parts), hint: 'Fasse gleichartige Terme zusammen.' }; },
+      return withStep({ text: polyStr(shuffle(parts)), answer: out(parts), hint: 'Fasse gleichartige Terme zusammen.' }, 'Ordne die gleichartigen Terme nebeneinander:', grouped(parts)); },
     () => { const [v, w] = vars2(); const cl = [mk(nz(-8, 9), { [v]: 1 }), mk(nz(-8, 9), { [w]: 1 }), mk(nz(-9, 9))];
       const parts = cl.flatMap(m => split(m.c).map(c => mk(c, m.e)));
-      return { text: polyStr(shuffle(parts)), answer: out(parts), hint: 'Fasse gleichartige Terme zusammen.' }; },
+      return withStep({ text: polyStr(shuffle(parts)), answer: out(parts), hint: 'Fasse gleichartige Terme zusammen.' }, 'Ordne die gleichartigen Terme nebeneinander:', grouped(parts)); },
     () => { const [v, w] = vars2(); const t = R(0, 1);
       const cl = t ? [mk(nz(-6, 6), { [v]: 2 }), mk(nz(-6, 6), { [v]: 1, [w]: 1 }), mk(nz(-6, 6), { [v]: 1 }), mk(nz(-6, 6), { [w]: 1 })]
                    : [mk(nz(-6, 6), { [v]: 2 }), mk(nz(-6, 6), { [v]: 1 }), mk(nz(-9, 9)), mk(nz(-6, 6), { [v]: 1, [w]: 2 })];
       const parts = cl.flatMap(m => split(m.c).map(c => mk(c, m.e)));
       const sh = shuffle(parts); if (mkey(sh[0]) === mkey(sh[1])) return null;
-      return { text: polyStr(sh), answer: out(parts), hint: 'Fasse gleichartige Terme zusammen. Achte auf die Exponenten.' }; },
+      return withStep({ text: polyStr(sh), answer: out(parts), hint: 'Fasse gleichartige Terme zusammen. Achte auf die Exponenten.' }, 'Ordne die gleichartigen Terme nebeneinander:', grouped(parts)); },
   ],
   produkt: [
     () => { const [v, w] = vars2();
       if (R(0, 1)) { const fs = shuffle([...Array(R(2, 3)).fill(v), ...Array(R(1, 2)).fill(w)]);
-        const P = fs.map(x => mk(1, { [x]: 1 })); return { text: fs.join(' · '), answer: out([P.reduce(mmul)]), hint: 'Vereinfache das Produkt. Schreibe gleiche Faktoren als Potenz.' }; }
+        const P = fs.map(x => mk(1, { [x]: 1 })); return withStep({ text: fs.join(' · '), answer: out([P.reduce(mmul)]), hint: 'Vereinfache das Produkt. Schreibe gleiche Faktoren als Potenz.' }, 'Ordne die gleichen Faktoren nebeneinander:', fs.slice().sort().join(' · ')); }
       const a = R(2, 9), b = R(2, 9); const fs = shuffle(['' + a, v, '' + b, w]);
-      return { text: fs.join(' · '), answer: out([mk(a * b, { [v]: 1, [w]: 1 })]), hint: 'Vereinfache das Produkt. Multipliziere erst die Zahlen.' }; },
+      return withStep({ text: fs.join(' · '), answer: out([mk(a * b, { [v]: 1, [w]: 1 })]), hint: 'Vereinfache das Produkt. Multipliziere erst die Zahlen.' }, 'Ordne erst die Zahlen, dann die Variablen:', [a, b, v, w].join(' · ')); },
     () => { const [v, w] = vars2(); const n = R(2, 3);
       const F = Array.from({ length: n }, (_, i) => mk(nz(-6, 6), i % 2 ? { [w]: R(1, 2) } : { [v]: R(1, 2) }));
       if (F.every(m => m.c > 0)) F[1].c = -F[1].c;
       if (F.some(m => Math.abs(m.c) === 1)) return null;
-      return { text: F.map((m, i) => fac(m, i === 0)).join(' · '), answer: out([F.reduce(mmul)]), hint: 'Vereinfache das Produkt. Achte auf die Vorzeichen.' }; },
+      return withStep({ text: F.map((m, i) => fac(m, i === 0)).join(' · '), answer: out([F.reduce(mmul)]), hint: 'Vereinfache das Produkt. Achte auf die Vorzeichen.' }, 'Ordne erst die Zahlen, dann die Variablen:', ordered(F)); },
     () => { const vs = shuffle(NAMES).slice(0, 3);
       const F = Array.from({ length: 3 }, () => { const e = {}; shuffle(vs).slice(0, R(1, 2)).forEach(x => e[x] = R(1, 3)); return mk(nz(-6, 6), e); });
       if (F.filter(m => m.c < 0).length < 1) F[2].c = -F[2].c;
       if (Object.values(F.reduce(mmul).e).some(x => x > 9)) return null;
-      return { text: F.map((m, i) => fac(m, i === 0)).join(' · '), answer: out([F.reduce(mmul)]), hint: 'Vereinfache das Produkt. Ordne nach Zahlen und Variablen.' }; },
+      return withStep({ text: F.map((m, i) => fac(m, i === 0)).join(' · '), answer: out([F.reduce(mmul)]), hint: 'Vereinfache das Produkt. Ordne nach Zahlen und Variablen.' }, 'Ordne erst die Zahlen, dann die Variablen:', ordered(F)); },
   ],
   aufloesen: [
     () => { const v = pick(NAMES); const t = R(0, 2);
       if (t === 2) { const [a, b] = vars2(); const In = [mk(R(1, 6), { [a]: 1 }), mk(nz(-6, 6), { [b]: 1 }), mk(nz(-9, 9))];
-        return { text: M + brk(In), answer: out(pneg(In)), hint: 'Löse die Klammer auf. Achte auf das Minus vor der Klammer.' }; }
+        return withStep({ text: M + brk(In), answer: out(pneg(In)), hint: 'Löse die Klammer auf. Achte auf das Minus vor der Klammer.' }, 'Ein Minus vor der Klammer bedeutet (−1) · (…). Multipliziere jedes Glied mit (−1):', dist(mk(-1), In).replace(/^−1/, '(−1)')); }
       const k = mk(t ? -R(2, 9) : R(2, 9)); const In = [mk(R(1, 9), { [v]: 1 }), mk(nz(-9, 9))];
-      return { text: pre(k) + brk(In), answer: out(pmulMV([k], In)), hint: 'Löse die Klammer auf.' }; },
+      return withStep({ text: pre(k) + brk(In), answer: out(pmulMV([k], In)), hint: 'Löse die Klammer auf.' }, 'Multipliziere den Faktor mit jedem Glied der Klammer:', dist(k, In)); },
     () => { const [v, w] = vars2(); const t = R(0, 1);
       if (t === 0) { const k = mk(nz(-6, 6) || 3, { [v]: 1 }); const In = [mk(R(1, 7), { [v]: 1 }), mk(nz(-7, 7), { [w]: 1 }), mk(nz(-9, 9))];
-        return { text: pre(k) + brk(In), answer: out(pmulMV([k], In)), hint: 'Multipliziere jedes Glied der Klammer mit dem Faktor.' }; }
+        return withStep({ text: pre(k) + brk(In), answer: out(pmulMV([k], In)), hint: 'Multipliziere jedes Glied der Klammer mit dem Faktor.' }, 'Multipliziere den Faktor mit jedem Glied der Klammer:', dist(k, In)); }
       const a = mk(R(2, 9), { [v]: 1 }), b = mk(nz(-9, 9)), k = R(2, 6), In = [mk(R(1, 4), { [v]: 1 }), mk(nz(-9, 9))];
-      return { text: polyStr([a, b]) + ' ' + M + ' ' + k + ' · ' + brk(In), answer: out([a, b, ...pmulMV([mk(-k)], In)]), hint: 'Löse die Klammer auf und fasse zusammen.' }; },
+      return withStep({ text: polyStr([a, b]) + ' ' + M + ' ' + k + ' · ' + brk(In), answer: out([a, b, ...pmulMV([mk(-k)], In)]), hint: 'Löse die Klammer auf und fasse zusammen.' }, 'Rechne zuerst das Produkt aus und setze es in Klammern. Dann löst du die Minusklammer auf:', polyStr([a, b]) + ' ' + M + ' (' + polyStr(pmulMV([mk(k)], In)) + ')'); },
     () => { const [v, w] = vars2(); const t = R(0, 1);
       if (t === 0) { const k1 = mk(R(2, 6), { [v]: 1 }), k2 = mk(R(2, 6), { [w]: 1 });
         const I1 = [mk(R(1, 5), { [v]: 1 }), mk(nz(-6, 6), { [w]: 1 })], I2 = [mk(R(1, 5), { [v]: 1 }), mk(nz(-6, 6), { [w]: 1 })];
-        return { text: pre(k1) + brk(I1) + ' ' + M + ' ' + pre(k2) + brk(I2), answer: out([...pmulMV([k1], I1), ...pneg(pmulMV([k2], I2))]), hint: 'Löse beide Klammern auf und fasse zusammen. Achte auf das Minus vor dem Produkt.' }; }
+        return { text: pre(k1) + brk(I1) + ' ' + M + ' ' + pre(k2) + brk(I2), answer: out([...pmulMV([k1], I1), ...pneg(pmulMV([k2], I2))]), hint: 'Löse beide Klammern auf und fasse zusammen. Achte auf das Minus vor dem Produkt.', lead: 'Rechne beide Produkte aus. Setze das zweite Ergebnis in Klammern:', expr: '(' + polyStr(pmulMV([k1], I1)) + ') ' + M + ' (' + polyStr(pmulMV([k2], I2)) + ')' }; }
       const a = R(2, 9), b = R(2, 9), p = R(2, 6), c = R(2, 6), q = R(1, 5);
       const text = a + v + ' ' + M + ' [' + b + w + ' ' + M + ' (' + p + v + ' ' + M + ' ' + q + w + ')]';
-      return { text, answer: out([mk(a, { [v]: 1 }), mk(-b, { [w]: 1 }), mk(p, { [v]: 1 }), mk(-q, { [w]: 1 })]), hint: 'Löse die Klammern von innen nach außen auf.' }; },
+      return { text, answer: out([mk(a, { [v]: 1 }), mk(-b, { [w]: 1 }), mk(p, { [v]: 1 }), mk(-q, { [w]: 1 })]), hint: 'Löse die Klammern von innen nach außen auf.', lead: 'Löse zuerst die innere runde Klammer auf. Das Minus davor kehrt die Vorzeichen um:', expr: a + v + ' ' + M + ' [' + b + w + ' ' + M + ' ' + p + v + ' + ' + q + w + ']' }; },
   ],
   zwei: [
     () => { const v = pick(NAMES); const A = [mk(1, { [v]: 1 }), mk(nz(-9, 9))], B = [mk(1, { [v]: 1 }), mk(nz(-9, 9))];
-      return { text: brk(A) + ' · ' + brk(B), answer: out(pmulMV(A, B)), hint: 'Multipliziere jedes Glied der ersten Klammer mit jedem Glied der zweiten.' }; },
+      return withStep({ text: brk(A) + ' · ' + brk(B), answer: out(pmulMV(A, B)), hint: 'Multipliziere jedes Glied der ersten Klammer mit jedem Glied der zweiten.' }, 'Schreibe alle vier Produkte auf:', prods(A, B)); },
     () => { const [v, w] = vars2(); const t = R(0, 1);
       const A = [mk(R(2, 6), { [v]: 1 }), t ? mk(nz(-7, 7), { [w]: 1 }) : mk(nz(-9, 9))], B = [mk(R(1, 5), { [v]: 1 }), t ? mk(nz(-7, 7), { [w]: 1 }) : mk(nz(-9, 9))];
       if (R(0, 2) === 0) A[0].c = -A[0].c;
       if (A[0].c === B[0].c && A[1].c === B[1].c) return null;
-      return { text: brk(A) + ' · ' + brk(B), answer: out(pmulMV(A, B)), hint: 'Multipliziere jedes Glied mit jedem und fasse zusammen.' }; },
+      return withStep({ text: brk(A) + ' · ' + brk(B), answer: out(pmulMV(A, B)), hint: 'Multipliziere jedes Glied mit jedem und fasse zusammen.' }, 'Schreibe alle vier Produkte auf:', prods(A, B)); },
     () => { const [v, w] = vars2(); const t = R(0, 1);
       if (t === 0) { const A = [mk(1, { [v]: 1 }), mk(nz(-5, 5), { [w]: 1 }), mk(nz(-9, 9))], B = [mk(R(1, 3), { [v]: 1 }), mk(nz(-5, 5), { [w]: 1 }), mk(nz(-9, 9))];
-        return { text: brk(A) + ' · ' + brk(B), answer: out(pmulMV(A, B)), hint: 'Jedes der drei Glieder wird mit jedem Glied multipliziert. Das ergibt neun Produkte.' }; }
+        return { text: brk(A) + ' · ' + brk(B), answer: out(pmulMV(A, B)), hint: 'Jedes der drei Glieder wird mit jedem Glied multipliziert. Das ergibt neun Produkte.', lead: 'Multipliziere jedes Glied der ersten Klammer mit der ganzen zweiten Klammer:', expr: A.map((m, i) => fac(m, i === 0) + ' · ' + brk(B)).join(' + ') }; }
       const L = () => [mk(R(1, 4), { [v]: 1 }), mk(nz(-9, 9))]; const A = L(), B = L(), C = L(), D = L();
-      return { text: brk(A) + ' · ' + brk(B) + ' ' + M + ' ' + brk(C) + ' · ' + brk(D), answer: out([...pmulMV(A, B), ...pneg(pmulMV(C, D))]), hint: 'Multipliziere beide Produkte aus. Setze das zweite Ergebnis in Klammern, bevor du subtrahierst.' }; },
+      return { text: brk(A) + ' · ' + brk(B) + ' ' + M + ' ' + brk(C) + ' · ' + brk(D), answer: out([...pmulMV(A, B), ...pneg(pmulMV(C, D))]), hint: 'Multipliziere beide Produkte aus. Setze das zweite Ergebnis in Klammern, bevor du subtrahierst.', lead: 'Rechne beide Produkte einzeln aus und setze sie in Klammern:', expr: '(' + polyStr(pmulMV(A, B)) + ') ' + M + ' (' + polyStr(pmulMV(C, D)) + ')' }; },
   ],
   binom: [
-    () => { const v = pick(NAMES); const a = R(1, 12); const t = R(0, 2);
-      const A = [mk(1, { [v]: 1 }), mk(t === 1 ? -a : a)];
-      if (t === 2) return { text: brk(A) + ' · ' + brk([mk(1, { [v]: 1 }), mk(-a)]), answer: out(pmulMV(A, [mk(1, { [v]: 1 }), mk(-a)])), hint: 'Verwende die 3. binomische Formel.' };
-      return { text: brk(A) + '²', answer: out(pmulMV(A, A)), hint: 'Verwende die ' + (t ? '2.' : '1.') + ' binomische Formel.' }; },
-    () => { const [v, w] = vars2(); const p = R(2, 6), q = R(1, 7); if (gcd(p, q) !== 1) return null; const t = R(0, 2);
-      const A = [mk(p, { [v]: 1 }), mk(t === 1 ? -q : q, { [w]: 1 })];
-      if (t === 2) { const B = [mk(p, { [v]: 1 }), mk(-q, { [w]: 1 })]; return { text: brk(A) + ' · ' + brk(B), answer: out(pmulMV(A, B)), hint: 'Erkenne die passende binomische Formel.' }; }
-      return { text: brk(A) + '²', answer: out(pmulMV(A, A)), hint: 'Erkenne die passende binomische Formel. Quadriere auch die Zahl.' }; },
-    () => { const [v, w] = vars2(); const p = R(2, 6), q = R(1, 7); if (gcd(p, q) !== 1) return null; const t = R(0, 2);
+    () => { const v = pick(NB); const a = R(1, 12); const t = R(0, 2);
+      const A = [mk(1, { [v]: 1 }), mk(t === 1 ? -a : a)]; const B = t === 2 ? [mk(1, { [v]: 1 }), mk(-a)] : A;
+      const [lead, expr] = binStep(A, B, kindOf(A, B));
+      return { text: B === A ? brk(A) + '²' : brk(A) + ' · ' + brk(B), answer: out(pmulMV(A, B)), hint: 'Verwende die ' + kindOf(A, B) + '. binomische Formel.', lead, expr }; },
+    () => { const [v, w] = vars2b(); const p = R(2, 6), q = R(1, 7); if (gcd(p, q) !== 1) return null; const t = R(0, 2);
+      const A = [mk(p, { [v]: 1 }), mk(t === 1 ? -q : q, { [w]: 1 })]; const B = t === 2 ? [mk(p, { [v]: 1 }), mk(-q, { [w]: 1 })] : A;
+      const [lead, expr] = binStep(A, B, kindOf(A, B));
+      return { text: B === A ? brk(A) + '²' : brk(A) + ' · ' + brk(B), answer: out(pmulMV(A, B)), hint: B === A ? 'Erkenne die passende binomische Formel. Quadriere auch die Zahl.' : 'Erkenne die passende binomische Formel.', lead, expr }; },
+    () => { const [v, w] = vars2b(); const p = R(2, 6), q = R(1, 7); if (gcd(p, q) !== 1) return null; const t = R(0, 2);
       if (t === 2) { const A = [mk(p, { [v]: 1 }), mk(q, { [w]: 1 })], B = [mk(p, { [v]: 1 }), mk(-q, { [w]: 1 })];
-        return { text: brk(A) + '² ' + M + ' ' + brk(B) + '²', answer: out([...pmulMV(A, A), ...pneg(pmulMV(B, B))]), hint: 'Löse beide Quadrate auf. Setze das zweite Ergebnis in Klammern.' }; }
+        const e1 = binStep(A, A, 1)[1], e2 = binStep(B, B, 2)[1];
+        return { text: brk(A) + '² ' + M + ' ' + brk(B) + '²', answer: out([...pmulMV(A, A), ...pneg(pmulMV(B, B))]), hint: 'Löse beide Quadrate auf. Setze das zweite Ergebnis in Klammern.',
+          lead: 'Wende die 1. und die 2. binomische Formel an. Setze beide Ergebnisse in eckige Klammern:', expr: '[' + e1 + '] ' + M + ' [' + e2 + ']' }; }
       // rückwärts
       if (v > w) return null; const k = R(0, 2); const A = [mk(p, { [v]: 1 }), mk(k === 1 ? -q : q, { [w]: 1 })];
       const B = k === 2 ? [mk(p, { [v]: 1 }), mk(-q, { [w]: 1 })] : A;
-      return { text: out(pmulMV(A, B)), answer: k === 2 ? brk(A) + ' · ' + brk(B) : brk(A) + '²', hint: 'Schreibe den Term mithilfe einer binomischen Formel als Produkt.', back: true }; },
+      const a = absS(A[0]), b = absS(A[1]);
+      const lead = k === 2
+        ? 'Zwei Quadrate mit Minus dazwischen: Das passt zur 3. binomischen Formel a² − b² = (a + b) · (a − b). Hier ist a² = ' + monoStr(mk(p * p, { [v]: 2 }), true) + ', also a = ' + a + ', und b² = ' + monoStr(mk(q * q, { [w]: 2 }), true) + ', also b = ' + b + '.'
+        : 'Suche a und b: a² = ' + monoStr(mk(p * p, { [v]: 2 }), true) + ', also a = ' + a + '. b² = ' + monoStr(mk(q * q, { [w]: 2 }), true) + ', also b = ' + b + '. Prüfe das mittlere Glied: 2 · ' + a + ' · ' + b + ' = ' + monoStr(mk(2 * p * q, { [v]: 1, [w]: 1 }), true) + '. Das Vorzeichen davor entscheidet: 1. oder 2. binomische Formel.';
+      return { text: out(pmulMV(A, B)), answer: k === 2 ? brk(A) + ' · ' + brk(B) : brk(A) + '²', hint: 'Schreibe den Term mithilfe einer binomischen Formel als Produkt.', back: true, lead, expr: '' }; },
   ],
 };
 // Gleichungen ohne Klammern
@@ -393,7 +434,70 @@ function makeTask(area, topic, level) {
   }
   throw new Error('no task ' + area + topic + level);
 }
-
+// ===== Hilfen: [Titel, Inhalt] – Hilfe 1 Vorgehen, Hilfe 2 Beispiel; die letzte Hilfe wird aus der Aufgabe berechnet
+const mth = (...lines) => lines.map(l => `<div class="math">${l}</div>`).join('');
+const HELP = {
+  terme: {
+    zusammen: [
+      ['Vorgehen', '<p>Gleichartige Terme haben dieselben Variablen mit denselben Exponenten. Nur gleichartige Terme darfst du zusammenfassen.</p><p>Das Vorzeichen gehört immer zu dem Glied, das dahinter steht. Nimm es beim Umordnen mit.</p>'],
+      ['Beispiel', mth('5x² + 3x − 2x² + x − 4', '= 5x² − 2x² + 3x + x − 4', '= 3x² + 4x − 4') + '<p>x² und x sind nicht gleichartig. Diese Glieder bleiben getrennt.</p>'],
+    ],
+    produkt: [
+      ['Vorgehen', '<p>In einem Produkt darfst du die Faktoren beliebig vertauschen (Kommutativgesetz).</p><p>Ordne zuerst die Zahlen, dann die Variablen alphabetisch. Multipliziere die Zahlen. Gleiche Variablen fasst du zu einer Potenz zusammen: a · a · a = a³.</p>'],
+      ['Beispiel', mth('2a · (−3b) · 4a', '= 2 · (−3) · 4 · a · a · b', '= −24a²b') + mth('x² · x = x · x · x = x³') + '<p>Die Exponenten gleicher Variablen werden addiert.</p>'],
+    ],
+    aufloesen: [
+      ['Vorgehen', '<p>Distributivgesetz: Multipliziere den Faktor vor der Klammer mit <strong>jedem</strong> Glied in der Klammer.</p><p>Steht nur ein Minus vor der Klammer, kehrt sich beim Auflösen jedes Vorzeichen in der Klammer um.</p>'],
+      ['Beispiel', mth('−3a · (2a − 5b)', '= (−3a) · 2a + (−3a) · (−5b)', '= −6a² + 15ab') + mth('4x − (2x − 7) = 4x − 2x + 7 = 2x + 7')],
+    ],
+    ausklammern: [
+      ['Vorgehen', '<p>Ausklammern ist die Umkehrung des Klammerauflösens.</p><p>Suche den größten gemeinsamen Teiler der Zahlen. Suche die Variablen, die in <strong>jedem</strong> Glied vorkommen, jeweils mit dem kleinsten Exponenten. Zusammen ergeben sie den Faktor vor der Klammer.</p>'],
+      ['Beispiel', mth('12a²b − 18ab', '= 6ab · 2a − 6ab · 3', '= 6ab · (2a − 3)') + '<p>Probe: Löse die Klammer wieder auf. Dann muss der Ausgangsterm herauskommen.</p>'],
+    ],
+    zwei: [
+      ['Vorgehen', '<p>Multipliziere jedes Glied der ersten Klammer mit jedem Glied der zweiten Klammer.</p><p>Zwei Glieder mal zwei Glieder ergeben vier Produkte. Fasse danach gleichartige Terme zusammen.</p>'],
+      ['Beispiel', mth('(x + 3) · (x − 5)', '= x · x + x · (−5) + 3 · x + 3 · (−5)', '= x² − 5x + 3x − 15', '= x² − 2x − 15')],
+    ],
+    binom: [
+      ['Die drei Formeln', mth('(a + b)² = a² + 2ab + b²', '(a − b)² = a² − 2ab + b²', '(a + b) · (a − b) = a² − b²') + '<p>Bestimme zuerst, was in deiner Aufgabe a und was b ist.</p>'],
+      ['Beispiel', mth('(3x − 2y)²', '= (3x)² − 2 · 3x · 2y + (2y)²', '= 9x² − 12xy + 4y²') + '<p>Achtung: Die Zahl wird mitquadriert, (3x)² = 9x².</p>'],
+    ],
+  },
+  gleichungen: {
+    plain: [
+      ['Vorgehen', '<p>Fasse zuerst jede Seite für sich zusammen.</p><p>Bringe dann mit Äquivalenzumformungen alle Glieder mit der Variablen auf eine Seite und alle Zahlen auf die andere. Teile zum Schluss durch die Zahl vor der Variablen.</p>'],
+      ['Beispiel', mth('5x − 7 + x = 2x + 9', '6x − 7 = 2x + 9   | − 2x', '4x − 7 = 9   | + 7', '4x = 16   | : 4', 'x = 4')],
+    ],
+    aufloesen: [
+      ['Vorgehen', '<p>Löse zuerst alle Klammern auf. Achte auf ein Minus vor der Klammer. Fasse dann jede Seite zusammen.</p><p>Danach löst du die Gleichung wie gewohnt mit Äquivalenzumformungen.</p>'],
+      ['Beispiel', mth('3 − 2 · (x − 5) = x + 1', '3 − 2x + 10 = x + 1', '13 − 2x = x + 1   | − x', '13 − 3x = 1   | − 13', '−3x = −12   | : (−3)', 'x = 4')],
+    ],
+    zwei: [
+      ['Vorgehen', '<p>Multipliziere die Klammern aus: jedes Glied mit jedem. Fasse jede Seite zusammen.</p><p>Das Glied mit x² steht dann auf beiden Seiten. Mit einer Umformung fällt es weg, und es bleibt eine Gleichung ohne x².</p>'],
+      ['Beispiel', mth('(x + 2) · (x − 3) = x² + 4', 'x² − 3x + 2x − 6 = x² + 4', 'x² − x − 6 = x² + 4   | − x²', '−x − 6 = 4   | + 6', '−x = 10   | : (−1)', 'x = −10')],
+    ],
+    binom: [
+      ['Vorgehen', mth('(a + b)² = a² + 2ab + b²', '(a − b)² = a² − 2ab + b²', '(a + b) · (a − b) = a² − b²') + '<p>Löse die Klammern mit den binomischen Formeln auf. Setze ein Ergebnis, das abgezogen wird, in Klammern. Das Glied mit x² fällt danach weg.</p>'],
+      ['Beispiel', mth('(x + 3)² = x² + 15', 'x² + 6x + 9 = x² + 15   | − x²', '6x + 9 = 15   | − 9', '6x = 6   | : 6', 'x = 1')],
+    ],
+  },
+};
+const pv = (P, v) => { const ms = [mk(P[2] || 0, { [v]: 2 }), mk(P[1] || 0, { [v]: 1 }), mk(P[0] || 0)].filter(m => m.c !== 0); return ms.length ? polyStr(ms) : '0'; };
+function hintsFor(t) {
+  const H = HELP[area][topic].slice();
+  if (!t.eq) {
+    H.push(['Erster Schritt bei dieser Aufgabe', `<p>${esc(t.lead)}</p>` + (t.expr ? mth(esc(t.text), '= ' + esc(t.expr)) : '')]);
+    return H;
+  }
+  const v = t.v, Ls = pv(t.LP, v), Rs = pv(t.RP, v), same = Ls + ' = ' + Rs === t.text;
+  let h3 = same ? '<p>Beide Seiten sind schon zusammengefasst.</p>' : `<p>${topic === 'plain' ? 'Fasse jede Seite zusammen.' : 'Löse alle Klammern auf und fasse jede Seite zusammen.'} Dann steht da:</p>`;
+  h3 += mth(esc(Ls + ' = ' + Rs));
+  if (t.LP[2]) h3 += `<p>${v}² steht auf beiden Seiten. Mit der Umformung | − ${(t.LP[2] === 1 ? '' : t.LP[2]) + v}² fällt es weg.</p>`;
+  H.push(['Zwischenergebnis', h3]);
+  const a = (t.LP[1] || 0) - (t.RP[1] || 0), b = (t.RP[0] || 0) - (t.LP[0] || 0);
+  H.push(['Fast geschafft', `<p>Bringe alle Glieder mit ${v} nach links und alle Zahlen nach rechts. Dann erhältst du:</p>` + mth(esc(coefStr(a, v) + ' = ' + (b < 0 ? M + (-b) : b))) + `<p>Jetzt fehlt nur noch eine Umformung.</p>`]);
+  return H;
+}
 // ===== Oberfläche =====
 const WAIT = 60; // Sekunden bis zur Kontrolle bei Gleichungen
 const EX = {
@@ -402,13 +506,13 @@ const EX = {
 };
 const OPEN_BINOM = location.hash === '#binom';
 const LV = ['', 'Basis', 'Standard', 'Experte'];
-let area = null, topic = null, tasks = [], shown = {}, started = 0;
+let area = null, topic = null, tasks = [], shown = {}, helpN = {}, started = 0;
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const fracHTML = f => f.den === 1 ? fracStr(f) : (f.num < 0 ? '−' : '') + `<span class="fr" aria-label="${Math.abs(f.num)} durch ${f.den}"><span>${Math.abs(f.num)}</span><span>${f.den}</span></span>`;
 const bars = n => `<span class="bars" aria-hidden="true">${[1, 2, 3].map(i => `<i class="${i <= n ? '' : 'off'}"></i>`).join('')}</span>`;
 const left = () => Math.max(0, WAIT - Math.floor((Date.now() - started) / 1000));
 const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-function newTasks() { tasks = [1, 2, 3].map(L => makeTask(area, topic, L)); shown = {}; started = Date.now(); }
+function newTasks() { tasks = [1, 2, 3].map(L => makeTask(area, topic, L)); shown = {}; helpN = {}; started = Date.now(); }
 function home() {
   return `<h2>Was möchtest du üben?</h2><div class="areas">
     <button class="area" data-a="terme"><span class="lid">Regal A<span>6 Fächer</span></span><span class="in"><span class="big">Terme umformen</span>
@@ -434,17 +538,21 @@ function view() {
   let h = `<div class="bar"><button class="btn" id="shelf">← Zur Fachauswahl</button><button class="btn main" id="new">Neue Aufgaben</button></div>
     <p class="crumb">${AREAS[area].title}</p><h2>${AREAS[area].topics[topic]}</h2><div class="how">`;
   h += eq
-    ? `<p><strong>Löse jede Gleichung schrittweise mit Äquivalenzumformungen.</strong> Löse zuerst die Klammern auf und fasse zusammen. Schreibe jede Umformung hinter einen senkrechten Strich, zum Beispiel | − 3x oder | : 5.</p><p>Die Lösung kannst du nach ${WAIT} Sekunden aufdecken. Mache am besten vorher selbst die Probe.</p>`
-    : `<p><strong>Forme jeden Term schrittweise um.</strong> Schreibe jeden Zwischenschritt in dein Heft.</p><p>Decke die Lösung erst auf, wenn du fertig bist. Stimmt sie nicht, suche deinen Fehler Zeile für Zeile.</p>`;
+    ? `<p><strong>Löse jede Gleichung schrittweise mit Äquivalenzumformungen.</strong> Löse zuerst die Klammern auf und fasse zusammen. Schreibe jede Umformung hinter einen senkrechten Strich, zum Beispiel | − 3x oder | : 5.</p><p>Die Lösung kannst du nach ${WAIT} Sekunden aufdecken. Mache am besten vorher selbst die Probe.</p><p>Kommst du nicht weiter, öffne die Hilfen der Reihe nach. Notiere im Heft, welche Hilfen du benutzt hast.</p>`
+    : `<p><strong>Forme jeden Term schrittweise um.</strong> Schreibe jeden Zwischenschritt in dein Heft.</p><p>Decke die Lösung erst auf, wenn du fertig bist. Stimmt sie nicht, suche deinen Fehler Zeile für Zeile.</p><p>Kommst du nicht weiter, öffne die Hilfen der Reihe nach. Notiere im Heft, welche Hilfen du benutzt hast.</p>`;
   h += '</div><div class="tasks">';
   tasks.forEach((t, i) => {
     const L = i + 1;
     h += `<article class="task"><div class="label"><span class="no">Aufgabe ${String.fromCharCode(97 + i)})</span>${bars(L)}<span class="lvl">${LV[L]}</span></div><div class="inner">`;
     h += `<p>${eq ? 'Löse die Gleichung.' : t.hint}</p><div class="math">${esc(t.text)}</div>`;
-    if (shown[i]) h += eq ? `<div class="sol"><span class="tag">Lösung</span><div class="math">L = { ${fracHTML(t.sol)} }</div></div>`
-                          : `<div class="sol"><span class="tag">Lösung</span><div class="math">${esc(t.text)} = ${esc(t.answer)}</div></div>`;
-    else if (eq && left() > 0) h += `<div><button class="btn" data-show="${i}" disabled>Lösung in <span class="wait">${mmss(left())}</span></button></div>`;
-    else h += `<div><button class="btn" data-show="${i}">Lösung aufdecken</button></div>`;
+    const H = hintsFor(t), n = helpN[i] || 0;
+    for (let k = 0; k < n; k++) h += `<div class="help"><div class="htitle"><span class="hb">${k + 1}</span>Hilfe ${k + 1} von ${H.length} · ${H[k][0]}</div>${H[k][1]}</div>`;
+    h += '<div class="actions">';
+    if (n < H.length) h += `<button class="btn hbtn" data-help="${i}">${n ? 'Hilfe ' + (n + 1) + ' öffnen' : 'Ich brauche Hilfe'}</button>`;
+    if (shown[i]) h += '</div>' + (eq ? `<div class="sol"><span class="tag">Lösung</span><div class="math">L = { ${fracHTML(t.sol)} }</div></div>`
+                          : `<div class="sol"><span class="tag">Lösung</span><div class="math">${esc(t.text)} = ${esc(t.answer)}</div></div>`);
+    else if (eq && left() > 0) h += `<button class="btn" data-show="${i}" disabled>Lösung in <span class="wait">${mmss(left())}</span></button></div>`;
+    else h += `<button class="btn" data-show="${i}">Lösung aufdecken</button></div>`;
     h += '</div></article>';
   });
   return h + '</div>';
@@ -467,7 +575,8 @@ document.addEventListener('click', e => {
   if (b.id === 'home') { area = null; render(); scrollTo(0, 0); return; }
   if (b.id === 'shelf') { topic = null; render(); scrollTo(0, 0); return; }
   if (b.id === 'new') { newTasks(); render('new'); return; }
-  if (b.dataset.show) { shown[b.dataset.show] = true; render(); }
+  if (b.dataset.show) { shown[b.dataset.show] = true; render(); return; }
+  if (b.dataset.help) { const i = +b.dataset.help; helpN[i] = (helpN[i] || 0) + 1; render(); document.querySelector(`[data-help="${i}"]`)?.focus(); }
 });
 window.addEventListener('hashchange', () => location.reload());
 render();
