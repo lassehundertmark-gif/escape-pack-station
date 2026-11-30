@@ -30,14 +30,14 @@ h1{font-family:var(--display);font-weight:400;font-size:clamp(28px,6vw,42px);lin
 .top p{margin:0;max-width:62ch;color:#d9d2c6}
 main .wrap{padding-block:24px 48px;display:flex;flex-direction:column;gap:24px}
 h2{margin:0;font-size:22px;text-wrap:balance}
-.lockers{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
-.locker{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:14px 16px 18px;display:flex;flex-direction:column;gap:10px;min-height:140px;position:relative}
+.lockers{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:14px}
+.locker{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:14px 16px 18px;display:flex;flex-direction:column;gap:10px;min-height:120px;position:relative}
 .locker:hover{border-color:var(--kraft2)}
 .locker:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .locker .fach{display:flex;justify-content:space-between;align-items:center;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);font-weight:700}
 .locker .led{width:12px;height:12px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 25%,transparent)}
-.locker .name{font-family:var(--display);font-size:19px;line-height:1.2}
-.locker .ex{margin-top:auto;font-size:16px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.locker .name{font-family:var(--display);font-size:17px;line-height:1.25;hyphens:manual;overflow-wrap:break-word;min-width:0}
+.locker .ex{margin-top:auto;font-size:16px;color:var(--soft);white-space:nowrap;overflow:hidden}
 .locker.closed{background:var(--lock);border-style:dashed;cursor:not-allowed;color:var(--soft)}
 .locker.closed .led{background:var(--red);box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 25%,transparent)}
 .locker.closed .ex{font-weight:700}
@@ -60,7 +60,8 @@ h2{margin:0;font-size:22px;text-wrap:balance}
 .task .inner p{margin:0}
 .math{font-size:22px;white-space:pre;overflow-x:auto;background:var(--bg);border-radius:6px;padding:8px 12px;font-variant-numeric:tabular-nums}
 .sol{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
-.sol.col{flex-direction:column;align-items:flex-start}
+.sol.col{flex-direction:column;align-items:stretch}
+.sol.col .math{align-self:flex-start;max-width:100%}
 .sol .why,.sol .note{flex-basis:100%;margin:0;max-width:62ch}
 .sol .note{font-size:15px;color:var(--soft)}
 .chain{display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -85,7 +86,7 @@ h2{margin:0;font-size:22px;text-wrap:balance}
 .wait{color:var(--soft);font-variant-numeric:tabular-nums}
 .btn[disabled]{cursor:not-allowed;opacity:.65;border-style:dashed}
 .crumb{font-size:15px;color:var(--soft);margin:0}
-@media (max-width:480px){.math{font-size:17px;padding:8px 10px}}
+@media (max-width:480px){.math{font-size:17px;padding:8px 10px}.task .inner,.help{padding-left:12px;padding-right:12px}}
 .actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .hbtn{border-color:var(--blue);color:var(--blue)}
 .help{background:var(--bg);border-left:5px solid var(--blue);border-radius:6px;padding:10px 14px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -588,6 +589,8 @@ const EX = {
 const OPEN_BINOM = location.hash === '#binom';
 const LV = ['', 'Basis', 'Standard', 'Experte'];
 let area = null, topic = null, tasks = [], shown = {}, helpN = {}, started = 0;
+const SHY = { Gleichartige: 'Gleich\u00adartige', zusammenfassen: 'zusammen\u00adfassen', vereinfachen: 'verein\u00adfachen', Ausklammern: 'Aus\u00adklammern', Binomische: 'Bino\u00admische', Gleichungen: 'Glei\u00adchungen', auflösen: 'auf\u00adlösen', Klammern: 'Klam\u00admern', Produkte: 'Pro\u00addukte' };
+const shy = s => s.replace(/[A-Za-zäöüÄÖÜß]+/g, w => SHY[w] || w);
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const fracHTML = f => f.den === 1 ? fracStr(f) : (f.num < 0 ? '−' : '') + `<span class="fr" aria-label="${Math.abs(f.num)} durch ${f.den}"><span>${Math.abs(f.num)}</span><span>${f.den}</span></span>`;
 const bars = n => `<span class="bars" aria-hidden="true">${[1, 2, 3].map(i => `<i class="${i <= n ? '' : 'off'}"></i>`).join('')}</span>`;
@@ -609,7 +612,7 @@ function shelf() {
     const closed = k === 'binom' && !OPEN_BINOM;
     h += `<button class="locker${closed ? ' closed' : ''}" data-t="${k}" ${closed ? 'aria-disabled="true"' : ''}>
       <span class="fach">Fach ${area === 'terme' ? 'A' : 'B'}${i + 1}<span class="led" aria-hidden="true"></span></span>
-      <span class="name">${A.topics[k]}</span>
+      <span class="name">${shy(A.topics[k])}</span>
       <span class="ex">${closed ? '🔒︎ kommt bald' : esc(EX[area][k])}</span></button>`;
   });
   return h + '</div>';
@@ -635,10 +638,10 @@ function view() {
     h += '<div class="actions">';
     if (n < H.length) h += `<button class="btn hbtn" data-help="${i}">${n ? 'Weitere Hilfe' : 'Hilfe'}</button>`;
     if (shown[i]) {
-      h += `</div><div class="sol${F ? ' col' : ''}"><span class="tag">Lösung</span>`;
+      h += `</div><div class="sol${F || !eq ? ' col' : ''}"><span class="tag">Lösung</span>`;
       if (F) h += `<p class="why"><strong>Fehler in Zeile ${t.err + 1}:</strong> ${esc(t.why)}</p><p class="why">Richtig ist:</p><div class="math">${esc(t.fix)}</div>` +
-        (eq ? `<p class="why">Richtig zu Ende gerechnet:</p><div class="math">L = { ${fracHTML(t.sol)} }</div>` : `<p class="why">Richtig zu Ende gerechnet:</p><div class="math">${esc(t.lines[0].t)} = ${esc(t.result)}</div>`);
-      else h += eq ? `<div class="math">L = { ${fracHTML(t.sol)} }</div>` : `<div class="math">${esc(t.text)} = ${esc(t.answer)}</div>`;
+        (eq ? `<p class="why">Richtig zu Ende gerechnet:</p><div class="math">L = { ${fracHTML(t.sol)} }</div>` : `<p class="why">Richtig zu Ende gerechnet:</p><div class="math">${esc(t.lines[0].t)}</div><div class="math">= ${esc(t.result)}</div>`);
+      else h += eq ? `<div class="math">L = { ${fracHTML(t.sol)} }</div>` : `<div class="math">${esc(t.text)}</div><div class="math">= ${esc(t.answer)}</div>`;
       if (!eq) h += '<p class="note">Die Reihenfolge der Summanden darf bei dir anders sein.</p>';
       h += '</div>';
     }
@@ -648,8 +651,15 @@ function view() {
   });
   return h + '</div>';
 }
+function fitMath() {
+  document.querySelectorAll('.math, .locker .ex').forEach(m => { m.style.fontSize = ''; let fs = parseFloat(getComputedStyle(m).fontSize); const min = m.classList.contains('ex') ? 11 : 12;
+    while (m.scrollWidth > m.clientWidth + 1 && fs > min) { fs -= 1; m.style.fontSize = fs + 'px'; } });
+}
+let fitT; window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(fitMath, 100); });
+document.fonts && document.fonts.ready.then(fitMath);
 function render(focusId) {
   document.getElementById('app').innerHTML = !area ? home() : !topic ? shelf() : view();
+  fitMath();
   if (focusId) document.getElementById(focusId)?.focus();
 }
 setInterval(() => {
