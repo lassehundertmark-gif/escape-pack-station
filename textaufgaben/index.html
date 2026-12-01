@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hilfekarten Packstation</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bungee&display=swap">
+<style>
+:root{
+  --bg:#f3ece0; --card:#fffaf1; --ink:#2b2016; --soft:#6b5a45; --kraft:#dcc196; --kraft2:#c9a774;
+  --night:#1a1f25; --hazard:#f2c230; --blue:#2f6fa8; --line:#e2d4bb; --lock:#ece3d3;
+  --display:'Bungee','Arial Black',sans-serif; --body:'Atkinson Hyperlegible',Verdana,sans-serif; color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#171b20; --card:#222830; --ink:#ece6db; --soft:#a9b2bc; --kraft:#6e5a3c; --kraft2:#8a7048;
+  --night:#0f1216; --hazard:#f2c230; --blue:#7fb2e5; --line:#343c47; --lock:#1d2229; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#171b20; --card:#222830; --ink:#ece6db; --soft:#a9b2bc; --kraft:#6e5a3c; --kraft2:#8a7048;
+  --night:#0f1216; --hazard:#f2c230; --blue:#7fb2e5; --line:#343c47; --lock:#1d2229; color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:18px;line-height:1.5;margin:0}
+.top{background:var(--night);color:#ece6db}
+.stripe{height:10px;background:repeating-linear-gradient(-45deg,var(--hazard) 0 12px,#111 12px 24px)}
+.wrap{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top .wrap{padding-block:22px 24px}
+.eyebrow{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:#a3acb6;font-weight:700}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,40px);line-height:1.1;margin:6px 0 10px;color:var(--hazard);text-wrap:balance}
+.top p{margin:0;max-width:62ch;color:#d9d2c6}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:2px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+nav .wrap{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-block:10px}
+nav span{font-size:14px;color:var(--soft);font-weight:700;margin-right:4px}
+nav a{display:grid;place-items:center;min-width:44px;min-height:44px;border-radius:8px;background:var(--card);border:2px solid var(--line);color:var(--ink);text-decoration:none;font-family:var(--display);font-size:17px}
+nav a:focus-visible{outline:3px solid var(--blue)}
+main .wrap{padding-block:20px 48px;display:flex;flex-direction:column;gap:30px}
+section{display:flex;flex-direction:column;gap:12px;scroll-margin-top:84px}
+h2{margin:0;font-size:22px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+h2 .n{font-family:var(--display);font-weight:400;font-size:15px;background:var(--kraft);color:var(--ink);padding:3px 10px;border-radius:4px}
+.part{display:flex;flex-direction:column;gap:8px}
+.part h3{margin:0;font-size:17px;color:var(--soft);font-weight:700}
+.hint{background:var(--card);border:2px solid var(--line);border-radius:10px;overflow:hidden}
+.hint>button{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:14px;padding:12px 16px;min-height:56px;font-weight:700;font-size:18px}
+.hint>button:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+.badge{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--ink);font-size:17px}
+.hint.open .badge{background:var(--hazard);color:#2b2016;border-color:#2b2016}
+.chev{margin-left:auto;transition:transform .2s}
+.hint.open .chev{transform:rotate(180deg)}
+.hint.locked{background:var(--lock);border-style:dashed}
+.hint.locked>button{cursor:not-allowed;color:var(--soft);font-weight:400}
+.hint.locked .badge{border-color:var(--soft)}
+.body{padding:2px 18px 16px 66px;display:flex;flex-direction:column;gap:8px}
+.body p{margin:0;max-width:60ch}
+.math{font-size:19px;white-space:pre;overflow-x:auto;background:var(--bg);border-radius:6px;padding:6px 12px}
+.none{font-size:16px;color:var(--soft);margin:0}
+.foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border-top:2px solid var(--line);padding-top:18px;color:var(--soft);font-size:16px}
+.foot button{font:inherit;font-weight:700;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:8px;padding:10px 16px;cursor:pointer;min-height:44px}
+.foot button:focus-visible{outline:3px solid var(--blue)}
+.confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media (max-width:480px){.body{padding-left:16px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.chev{transition:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="stripe"></div><div class="wrap">
+  <div class="eyebrow">Arbeitsblatt · Rund um die Packstation</div>
+  <h1>Hilfekarten</h1>
+  <p>Versuche es zuerst allein. Kommst du nicht weiter, öffne Hilfe 1. Erst danach wird Hilfe 2 frei. Nicht jede Teilaufgabe hat eine Hilfe.</p>
+</div></header>
+<nav aria-label="Aufgaben"><div class="wrap" id="nav"></div></nav>
+<main><div class="wrap" id="app"></div></main>
+<script>
+const TASKS = [
+  { title: 'Paketpreise', parts: {
+    b: [['Was bleibt gleich?', '<p>Schau dir deine Rechnungen aus a) an. Welcher Betrag ist bei jedem Paket gleich? Welche Zahl ändert sich mit dem Gewicht?</p><p>Ersetze die Zahl, die sich ändert, durch eine Variable.</p>']],
+    c: [['Gewicht des vierten Pakets', '<p>Drücke zuerst das Gewicht des vierten Pakets mit deiner Variablen aus.</p><p>Nutze dann deinen Term aus b) für jedes der vier Pakete.</p>'],
+        ['Aufbau des Terms', '<p>Für die drei gleichen Pakete nimmst du den Term aus b) dreimal: 3 · ( … ).</p><p>Für das vierte Paket setzt du in den Term aus b) statt der Variablen das doppelte Gewicht ein. Löse danach die Klammern auf und fasse zusammen.</p>']],
+    d: [['Gleichung aufstellen', '<p>Setze deinen vereinfachten Term aus c) gleich 46 und löse die Gleichung mit Äquivalenzumformungen.</p>']],
+  }},
+  { title: 'Was bedeutet der Term?', parts: {
+    c: [['Von innen nach außen lesen', '<p>Was beschreibt der Term in der Klammer? Lies dann den Faktor 3 mit: dreimal so viele wie …</p>']],
+    d: [['Schritt für Schritt', '<p>Beschreibe zuerst den Teil 3 · (k + g) wie in c). Überlege dann, was „− 5“ für die Pakete in der Packstation bedeuten kann.</p>']],
+    e: [['Zwei Arten zu zählen', '<p>Stell dir die drei Fahrten vor. Man kann die Pakete Fahrt für Fahrt zählen. Wie kann man dieselben Pakete noch zählen?</p>'],
+        ['Nach Sorten zählen', '<p>Zähle zuerst alle kleinen Pakete aller drei Fahrten, dann alle großen Pakete. Vergleiche diese Zählweise mit dem Term 3k + 3g.</p>']],
+  }},
+  { title: 'Der Lieferwagen', parts: {
+    a: [['Zwei Unbekannte', '<p>Du kennst weder die Masse eines großen noch die eines kleinen Pakets. Wähle für jede der beiden Massen eine eigene Variable.</p>']],
+    b: [['Ladung einer Fahrt', '<p>Wie viele große und wie viele kleine Pakete transportiert der Fahrer bei einer Fahrt, wenn er alle Pakete gleichmäßig auf 6 Fahrten verteilt?</p>'],
+        ['Ausklammern', '<p>Klammere 6 aus: Jedes Glied deines Terms wird durch 6 geteilt.</p>']],
+    c: [['Wie in b)', '<p>Klammere jetzt 4 aus, so wie du in b) die 6 ausgeklammert hast.</p>'],
+        ['Ergebnis deuten', '<p>Was bedeuten die Zahlen in der Klammer für die Anzahl der Pakete pro Fahrt? Kann man ein Paket teilen?</p>']],
+  }},
+  { title: 'Der Paketbestand', parts: {
+    a: [['Letzte Spalte', '<p>Für den Bestand am Abend rechnest du:</p><div class="math">morgens − abgeholt + neu</div>']],
+    b: [['Von der Zahl zum Term', '<p>Ersetze in deinen Rechnungen aus a) die 10 durch eine Variable.</p><p>Setze Klammern, wenn ein ganzer Term abgezogen oder mit einer Zahl multipliziert wird.</p>'],
+        ['Aufbau des Terms', '<p>Der Term für abends hat diesen Aufbau:</p><div class="math">( … ) − ( … − 5) + 4 · ( … − 2)</div><p>Löse danach die Klammern auf und fasse zusammen.</p>']],
+    c: [['Vergleichen', '<p>Vergleiche Jonas’ Rechnung mit deinem Term aus b). Wo hätte Jonas Klammern gebraucht?</p>'],
+        ['Genau hinschauen', '<p>Prüfe zwei Stellen besonders genau: das Minus vor den abgeholten Paketen und den Faktor 4 bei den neuen Paketen.</p>']],
+    d: [['Gleichung aufstellen', '<p>Setze deinen vereinfachten Term aus b) gleich 62 und löse die Gleichung.</p><p>Für die Pakete am Morgen setzt du deine Lösung in den Term aus der Spalte „morgens vorhanden“ ein.</p>']],
+  }},
+  { title: 'Fächer in drei Größen', parts: {
+    a: [['Variable geschickt wählen', '<p>Wähle die Variable für die Fächer, von denen es am wenigsten gibt: die großen Fächer. Drücke dann die mittleren und die kleinen Fächer damit aus.</p>'],
+        ['Gleichung aufstellen', '<p>Mittlere Fächer: doppelt so viele wie große. Kleine Fächer: 12 mehr als mittlere.</p><p>Addiere alle drei Terme und setze die Summe gleich 92.</p>']],
+    b: [['Wie in a)', '<p>Ersetze in deiner Gleichung aus a) die 92 durch 90 und löse sie. Kann die Lösung eine Anzahl von Fächern sein?</p>']],
+  }},
+  { title: 'Das Paketlager', parts: {
+    a: [['Erst die Seitenlängen', '<p>Berechne zuerst die Breite vor dem Umbau sowie Länge und Breite nach dem Umbau. Berechne erst danach die Flächen.</p>']],
+    b: [['Seiten als Terme', '<p>Wähle eine Variable für die Länge vor dem Umbau. Drücke damit die Breite vorher sowie Länge und Breite nachher aus.</p><div class="math">Fläche = Länge · Breite</div>'],
+        ['Zwei Klammern', '<p>Nach dem Umbau multiplizierst du zwei Klammern: Jedes Glied der ersten Klammer wird mit jedem Glied der zweiten Klammer multipliziert.</p>']],
+    c: [['Gleichung aufstellen', '<p>Setze deine Terme aus b) in diese Beziehung ein:</p><div class="math">Fläche nachher = Fläche vorher + 30</div>'],
+        ['Das Quadrat fällt weg', '<p>Das Glied mit dem Quadrat der Variablen steht auf beiden Seiten. Subtrahiere es auf beiden Seiten. Dann bleibt eine Gleichung ohne Quadrat übrig.</p>']],
+    d: [['Differenz bilden', '<p>Bilde einen Term für die Änderung der Fläche:</p><div class="math">Fläche nachher − Fläche vorher</div><p>Für welche Längen ist dieser Term größer als 0?</p>'],
+        ['Kleine Lager untersuchen', '<p>Probiere kleine Längen aus, zum Beispiel 4 m und 3,5 m. Überlege auch, welche Längen überhaupt möglich sind, damit nach dem Umbau noch eine Breite übrig bleibt.</p>']],
+  }},
+  { title: 'Welcher Paketdienst ist günstiger?', parts: {
+    b: [['Wie in Aufgabe 1', '<p>Gehe vor wie in Aufgabe 1 b): Grundgebühr plus Preis pro Kilogramm mal Gewicht.</p>']],
+    c: [['Gleich teuer', '<p>„Gleich viel kosten“ bedeutet: Die beiden Terme aus b) haben denselben Wert. Setze sie gleich und löse die Gleichung.</p>']],
+    d: [['Die Grenze nutzen', '<p>Dein Ergebnis aus c) ist eine Grenze. Prüfe für ein Gewicht unter dieser Grenze und für ein Gewicht darüber, welcher Anbieter günstiger ist.</p>'],
+        ['Warum ist das so?', '<p>Vergleiche die Grundgebühren und die Preise pro Kilogramm. Welcher Anbieter ist bei leichten Paketen im Vorteil, welcher bei schweren?</p>']],
+  }},
+];
+const ALL = { 1: 'abcd', 2: 'abcde', 3: 'abc', 4: 'abcd', 5: 'ab', 6: 'abcd', 7: 'abcd' };
+const KEY = 'hilfen-packstation-textaufgaben-v1';
+let open = {};
+try { open = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { open = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(open)); } catch (e) {} };
+let shown = {}, asking = false;
+
+document.getElementById('nav').innerHTML = '<span>Aufgabe</span>' + TASKS.map((t, i) => `<a href="#a${i + 1}" aria-label="Aufgabe ${i + 1}">${i + 1}</a>`).join('');
+
+function render() {
+  let h = '';
+  TASKS.forEach((t, ti) => {
+    const nr = ti + 1;
+    h += `<section id="a${nr}" aria-labelledby="h${nr}"><h2 id="h${nr}"><span class="n">Aufgabe ${nr}</span>${t.title}</h2>`;
+    const without = [...ALL[nr]].filter(l => !t.parts[l]);
+    for (const l of [...ALL[nr]]) {
+      const hs = t.parts[l]; if (!hs) continue;
+      h += `<div class="part"><h3>Teilaufgabe ${l})</h3>`;
+      hs.forEach(([title, body], i) => {
+        const k = `${nr}${l}${i}`, unlocked = i === 0 || open[`${nr}${l}${i - 1}`], isOpen = !!shown[k];
+        const label = unlocked ? `Hilfe ${i + 1}${open[k] ? ' · ' + title : ''}` : `Hilfe ${i + 1} · erst Hilfe ${i} öffnen`;
+        h += `<div class="hint${isOpen ? ' open' : ''}${unlocked ? '' : ' locked'}"><button id="b${k}" data-k="${k}" aria-expanded="${isOpen}" ${unlocked ? '' : 'aria-disabled="true"'}>
+          <span class="badge">${unlocked ? i + 1 : '🔒︎'}</span><span>${label}</span>${unlocked ? '<span class="chev" aria-hidden="true">▾</span>' : ''}</button>${isOpen ? `<div class="body">${body}</div>` : ''}</div>`;
+      });
+      h += '</div>';
+    }
+    if (without.length) h += `<p class="none">Ohne Hilfe: ${without.map(l => l + ')').join(', ')}</p>`;
+    h += '</section>';
+  });
+  h += `<div class="foot"><span>Geöffnete Hilfen auf diesem Gerät: <strong>${Object.keys(open).length}</strong></span>` +
+    (asking ? `<span class="confirm">Wirklich alles zurücksetzen? <button id="yes">Ja, zurücksetzen</button><button id="no">Abbrechen</button></span>`
+            : `<button id="reset">Für die nächste Person zurücksetzen</button>`) + '</div>';
+  document.getElementById('app').innerHTML = h;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'reset') { asking = true; render(); return; }
+  if (b.id === 'no') { asking = false; render(); return; }
+  if (b.id === 'yes') { open = {}; shown = {}; asking = false; save(); render(); return; }
+  const k = b.dataset.k; if (!k || b.getAttribute('aria-disabled')) return;
+  shown[k] = !shown[k]; if (shown[k]) { open[k] = true; save(); }
+  render(); document.getElementById('b' + k)?.focus();
+});
+render();
+</script>
+</body>
+</html>
